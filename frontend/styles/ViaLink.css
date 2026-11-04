@@ -1,0 +1,632 @@
+/* ===================================================
+   ViaLink Member Registration - ViaLink.css
+   All styles for SharedMemberForm
+   =================================================== */
+
+/* ── Reset & Base ─────────────────────────────────── */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+/* ── CSS Variables ────────────────────────────────── */
+:root {
+  --vl-primary:        #2D3E50;
+  --vl-primary-dark:   #233342;
+  --vl-btn-submit:     #33598D;
+  --vl-btn-submit-hov: #274775;
+  --vl-bg-page:        #f0f4f8;
+  --vl-bg-card:        #ffffff;
+  --vl-bg-input:       #EFF4F7;
+  --vl-border:         #d1d5db;
+  --vl-border-focus:   #3b82f6;
+  --vl-text-label:     #2D3E50;
+  --vl-text-muted:     #6b7280;
+  --vl-text-heading:   #2D3E50;
+  --vl-section-border: #e5e7eb;
+  --vl-radius-card:    14px;
+  --vl-radius-input:   8px;
+  --vl-radius-btn:     8px;
+  --vl-shadow-card:    0 2px 16px rgba(45, 62, 80, 0.10);
+  --vl-shadow-input:   0 1px 3px rgba(45, 62, 80, 0.06);
+  --vl-font:           'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --vl-success-bg:     #d1fae5;
+  --vl-success-text:   #065f46;
+  --vl-success-border: #a7f3d0;
+  --vl-danger-bg:      #fee2e2;
+  --vl-danger-text:    #991b1b;
+  --vl-danger-border:  #fca5a5;
+}
+
+/* ── Page Wrapper ─────────────────────────────────── */
+.vl-page {
+  min-height: 100vh;
+  background-color: var(--vl-bg-page);
+  padding: 2.5rem 1rem 4rem;
+  font-family: var(--vl-font);
+  color: var(--vl-primary);
+}
+
+/* ── Page Header ──────────────────────────────────── */
+.vl-page-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.vl-page-title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--vl-text-heading);
+  margin-bottom: 0.4rem;
+  letter-spacing: -0.3px;
+}
+
+.vl-page-subtitle {
+  color: var(--vl-text-muted);
+  font-size: 0.95rem;
+}
+
+/* ── Alert Messages ───────────────────────────────── */
+.vl-alert {
+  padding: 0.875rem 1rem;
+  border-radius: var(--vl-radius-input);
+  margin-bottom: 1.25rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.vl-alert--success {
+  background: var(--vl-success-bg);
+  color: var(--vl-success-text);
+  border: 1px solid var(--vl-success-border);
+}
+
+.vl-alert--danger {
+  background: var(--vl-danger-bg);
+  color: var(--vl-danger-text);
+  border: 1px solid var(--vl-danger-border);
+}
+
+/* ── Main Container ───────────────────────────────── */
+.vl-form-container {
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+/* ── Card ─────────────────────────────────────────── */
+.vl-card {
+  background: var(--vl-bg-card);
+  border-radius: var(--vl-radius-card);
+  box-shadow: var(--vl-shadow-card);
+  overflow: hidden;
+  margin-bottom: 1.5rem;
+}
+
+/* ── Section Heading (inside card) ───────────────── */
+.vl-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 1.25rem 1.75rem 1rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--vl-text-heading);
+  border-bottom: 1.5px solid var(--vl-section-border);
+}
+
+.vl-section-heading svg,
+.vl-section-icon {
+  width: 20px;
+  height: 20px;
+  color: var(--vl-primary);
+  flex-shrink: 0;
+}
+
+/* ── Card Body ────────────────────────────────────── */
+.vl-card-body {
+  padding: 1.5rem 1.75rem 1.75rem;
+}
+
+/* ── Form Grid ────────────────────────────────────── */
+.vl-grid {
+  display: grid;
+  gap: 1.25rem 1.5rem;
+}
+
+.vl-grid--1 { grid-template-columns: 1fr; }
+.vl-grid--2 { grid-template-columns: repeat(2, 1fr); }
+.vl-grid--3 { grid-template-columns: repeat(3, 1fr); }
+
+.vl-col-span-2 { grid-column: 1 / -1; }
+
+/* ── Form Group ───────────────────────────────────── */
+.vl-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.vl-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--vl-text-label);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.vl-label--required::after {
+  content: ' *';
+  color: #e53e3e;
+}
+
+/* ── Inputs / Selects / Textareas ─────────────────── */
+.vl-input,
+.vl-select,
+.vl-textarea {
+  padding: 0.65rem 0.85rem;
+  border: 1.5px solid var(--vl-border);
+  border-radius: var(--vl-radius-input);
+  font-size: 0.9rem;
+  background: var(--vl-bg-input);
+  color: var(--vl-primary);
+  font-family: var(--vl-font);
+  box-shadow: var(--vl-shadow-input);
+  transition: border-color 0.18s, box-shadow 0.18s;
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.vl-input::placeholder,
+.vl-textarea::placeholder {
+  color: #b0bec5;
+  font-size: 0.875rem;
+}
+
+.vl-input:focus,
+.vl-select:focus,
+.vl-textarea:focus {
+  outline: none;
+  border-color: var(--vl-border-focus);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+  background: #fff;
+}
+
+.vl-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%232D3E50' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  padding-right: 2rem;
+  cursor: pointer;
+}
+
+.vl-textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.vl-hint {
+  font-size: 0.72rem;
+  color: var(--vl-text-muted);
+  margin-top: 2px;
+}
+
+/* ── Radio Group ──────────────────────────────────── */
+.vl-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem 1.1rem;
+  margin-top: 0.2rem;
+}
+
+.vl-radio-label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  color: var(--vl-primary);
+  cursor: pointer;
+  font-weight: 400;
+  user-select: none;
+}
+
+.vl-radio-label input[type="radio"] {
+  accent-color: var(--vl-primary);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ── Phone / WhatsApp Row ─────────────────────────── */
+.vl-phone-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: stretch;
+}
+
+.vl-phone-row .vl-select {
+  width: 148px;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  padding: 0.65rem 1.75rem 0.65rem 0.7rem;
+}
+
+.vl-phone-row .vl-input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ── Checkbox (Same as Phone) ─────────────────────── */
+.vl-checkbox-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--vl-text-label);
+  cursor: pointer;
+  margin-top: 0.5rem;
+  user-select: none;
+}
+
+.vl-checkbox-label input[type="checkbox"] {
+  accent-color: var(--vl-primary);
+  width: 15px;
+  height: 15px;
+  cursor: pointer;
+}
+
+/* ── Date Fields Row ──────────────────────────────── */
+.vl-dates-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.25rem 1.5rem;
+}
+
+.vl-date-calc {
+  font-size: 0.75rem;
+  color: var(--vl-text-muted);
+  margin-top: 4px;
+  display: block;
+}
+
+/* ── Family Photo Upload ──────────────────────────── */
+.vl-photo-grid {
+  display: grid;
+  grid-template-columns: 1fr 180px;
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.vl-dropzone {
+  border: 2px dashed #c5d2dc;
+  border-radius: 10px;
+  padding: 2rem 1rem;
+  text-align: center;
+  background: #f7fafc;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.vl-dropzone:hover {
+  border-color: var(--vl-btn-submit);
+  background: #eef3f8;
+}
+
+.vl-dropzone-icon {
+  width: 44px;
+  height: 44px;
+  color: #90aec6;
+  margin-bottom: 0.25rem;
+}
+
+.vl-dropzone-title {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--vl-primary);
+}
+
+.vl-dropzone-sub {
+  font-size: 0.78rem;
+  color: var(--vl-text-muted);
+}
+
+.vl-dropzone input[type="file"] {
+  display: none;
+}
+
+/* Preview Box */
+.vl-photo-preview {
+  border-radius: 10px;
+  background: #d0dce6;
+  aspect-ratio: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.vl-photo-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.vl-photo-preview-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  /* color: #fff; */
+}
+
+.vl-photo-preview-placeholder svg {
+  width: 36px;
+  height: 36px;
+  opacity: 0.7;
+}
+
+.vl-photo-preview-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: #fff;
+  opacity: 0.85;
+  position: absolute;
+  top: 10px;
+}
+
+.vl-photo-preview-sublabel {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  /* color: #fff; */
+  opacity: 0.75;
+}
+
+/* ── Submit Button Row ────────────────────────────── */
+.vl-submit-row {
+  display: flex;
+  justify-content: center;
+  padding: 0.5rem 0 1rem;
+}
+
+.vl-btn-submit {
+  background: #2D3E50;
+  color: #fff;
+  border: none;
+  border-radius: 25px;
+  padding: 6px 12px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  transition: background 0.18s, transform 0.12s, box-shadow 0.18s;
+  box-shadow: 0 4px 14px rgba(51, 89, 141, 0.28);
+  letter-spacing: 0.2px;
+}
+
+
+
+.vl-btn-submit:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.vl-btn-submit:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+  box-shadow: none;
+  transform: none;
+}
+
+.vl-btn-submit svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* ── Submit Button Logo Icon (>| style) ───────────── */
+.vl-btn-icon {
+  width: 18px;
+  height: 18px;
+  margin-left: 8px;
+  object-fit: contain;
+}
+
+.vl-btn-icon-img{
+  height: 30px;
+}
+
+/* Right-pointing triangle */
+.vl-btn-icon::before {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 6px 0 6px 10px;
+  border-color: transparent transparent transparent #ffffff;
+  margin-right: 1px;
+}
+
+/* Vertical bar */
+.vl-btn-icon::after {
+  content: '';
+  display: block;
+  width: 3px;
+  height: 14px;
+  background: #ffffff;
+  border-radius: 2px;
+  position: absolute;
+  right: 5px;
+}
+
+/* ── Cancel / Outline buttons ─────────────────────── */
+.vl-btn-outline {
+  background: white;
+  color: var(--vl-primary);
+  border: 1.5px solid var(--vl-border);
+  border-radius: var(--vl-radius-btn);
+  padding: 0.65rem 1.4rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.vl-btn-outline:hover {
+  background: #f1f5f9;
+}
+
+/* ── Submitted / Success Screen ───────────────────── */
+.vl-success-screen {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--vl-bg-page);
+  font-family: var(--vl-font);
+}
+
+.vl-success-card {
+  background: white;
+  padding: 3rem 2.5rem;
+  border-radius: var(--vl-radius-card);
+  box-shadow: var(--vl-shadow-card);
+  text-align: center;
+  max-width: 420px;
+  width: 90%;
+}
+
+.vl-success-icon {
+  font-size: 3.5rem;
+  margin-bottom: 1rem;
+}
+
+.vl-success-title {
+  color: #10b981;
+  font-size: 1.4rem;
+  font-weight: 700;
+  margin-bottom: 0.75rem;
+}
+
+.vl-success-text {
+  color: var(--vl-text-muted);
+  font-size: 0.95rem;
+  margin-bottom: 1.75rem;
+}
+
+/* ── Responsive: Tablet ───────────────────────────── */
+@media (max-width: 768px) {
+  .vl-page {
+    padding: 1.5rem 0.75rem 3rem;
+  }
+
+  .vl-page-title {
+    font-size: 1.4rem;
+  }
+
+  .vl-card-body {
+    padding: 1.25rem 1.1rem 1.4rem;
+  }
+
+  .vl-section-heading {
+    padding: 1rem 1.1rem 0.85rem;
+    font-size: 0.98rem;
+  }
+
+  .vl-grid--2,
+  .vl-grid--3 {
+    grid-template-columns: 1fr;
+  }
+
+  .vl-dates-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vl-photo-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vl-photo-preview {
+    max-width: 160px;
+    margin: 0 auto;
+  }
+
+  .vl-col-span-2 {
+    grid-column: 1;
+  }
+
+  .vl-phone-row .vl-select {
+    width: 128px;
+    font-size: 0.78rem;
+  }
+}
+
+/* ── Responsive: Mobile ───────────────────────────── */
+@media (max-width: 480px) {
+  .vl-page {
+    padding: 1rem 0.5rem 2.5rem;
+  }
+
+  .vl-page-title {
+    font-size: 1.2rem;
+  }
+
+  .vl-card-body {
+    padding: 1rem 0.85rem 1.2rem;
+  }
+
+  .vl-section-heading {
+    padding: 0.85rem 0.85rem 0.75rem;
+    font-size: 0.92rem;
+  }
+
+  .vl-btn-submit {
+    width: 100%;
+    justify-content: center;
+    font-size: 0.95rem;
+    padding: 0.85rem 1.5rem;
+  }
+
+  .vl-submit-row {
+    padding: 0.25rem 0 0.5rem;
+  }
+
+  .vl-phone-row {
+    flex-direction: column;
+  }
+
+  .vl-phone-row .vl-select {
+    width: 100%;
+  }
+
+  .vl-radio-group {
+    gap: 0.5rem 0.9rem;
+  }
+}
+
+/* ── Large / Wide screens ─────────────────────────── */
+@media (min-width: 1280px) {
+  .vl-form-container {
+    max-width: 900px;
+  }
+
+  .vl-page-title {
+    font-size: 2rem;
+  }
+}

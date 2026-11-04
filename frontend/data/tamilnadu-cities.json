@@ -1,0 +1,2314 @@
+[
+  {
+    "city": "Chennai",
+    "pincode": "600001"
+  },
+  {
+    "city": "Coimbatore",
+    "pincode": "641001"
+  },
+  {
+    "city": "Madurai",
+    "pincode": "625001"
+  },
+  {
+    "city": "Salem",
+    "pincode": "636001"
+  },
+  {
+    "city": "Tiruchirappalli",
+    "pincode": "620001"
+  },
+  {
+    "city": "Tirunelveli",
+    "pincode": "627001"
+  },
+  {
+    "city": "Erode",
+    "pincode": "638001"
+  },
+  {
+    "city": "Vellore",
+    "pincode": "632001"
+  },
+  {
+    "city": "Thanjavur",
+    "pincode": "613001"
+  },
+  {
+    "city": "Dindigul",
+    "pincode": "624001"
+  },
+  {
+    "city": "Thoothukudi",
+    "pincode": "628001"
+  },
+  {
+    "city": "Karur",
+    "pincode": "639001"
+  },
+  {
+    "city": "Nagapattinam",
+    "pincode": "611001"
+  },
+  {
+    "city": "Kanchipuram",
+    "pincode": "631501"
+  },
+  {
+    "city": "Cuddalore",
+    "pincode": "607001"
+  },
+  {
+    "city": "Kanyakumari",
+    "pincode": "629001"
+  },
+  {
+    "city": "Dharmapuri",
+    "pincode": "636701"
+  },
+  {
+    "city": "Ramanathapuram",
+    "pincode": "623501"
+  },
+  {
+    "city": "Pudukkottai",
+    "pincode": "622001"
+  },
+  {
+    "city": "Sivaganga",
+    "pincode": "630561"
+  },
+  {
+    "city": "Virudhunagar",
+    "pincode": "626001"
+  },
+  {
+    "city": "Ariyalur",
+    "pincode": "621701"
+  },
+  {
+    "city": "Krishnagiri",
+    "pincode": "635001"
+  },
+  {
+    "city": "Namakkal",
+    "pincode": "637001"
+  },
+  {
+    "city": "Perambalur",
+    "pincode": "621212"
+  },
+  {
+    "city": "Tirupathur",
+    "pincode": "635601"
+  },
+  {
+    "city": "Tiruvallur",
+    "pincode": "602001"
+  },
+  {
+    "city": "Tiruvannamalai",
+    "pincode": "606001"
+  },
+  {
+    "city": "Villupuram",
+    "pincode": "605601"
+  },
+  {
+    "city": "Chengalpattu",
+    "pincode": "603001"
+  },
+  {
+    "city": "Ranipet",
+    "pincode": "632401"
+  },
+  {
+    "city": "Tiruppur",
+    "pincode": "641604"
+  },
+  {
+    "city": "Tenkasi",
+    "pincode": "627811"
+  },
+  {
+    "city": "Mayiladuthurai",
+    "pincode": "609001"
+  },
+  {
+    "city": "Sivagangai",
+    "pincode": "630561"
+  },
+  {
+    "city": "Kallakurichi",
+    "pincode": "606201"
+  },
+  {
+    "city": "Theni",
+    "pincode": "625531"
+  },
+  {
+    "city": "Udhagamandalam",
+    "pincode": "643001"
+  },
+  {
+    "city": "Covai",
+    "pincode": "641001"
+  },
+  {
+    "city": "Ambattur",
+    "pincode": "600053"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Tambaram",
+    "pincode": "600045"
+  },
+  {
+    "city": "Porur",
+    "pincode": "600116"
+  },
+  {
+    "city": "Poonamallee",
+    "pincode": "600056"
+  },
+  {
+    "city": "Madhavaram",
+    "pincode": "600060"
+  },
+  {
+    "city": "Kodambakkam",
+    "pincode": "600024"
+  },
+  {
+    "city": "T. Nagar",
+    "pincode": "600017"
+  },
+  {
+    "city": "Anna Nagar",
+    "pincode": "600040"
+  },
+  {
+    "city": "Adyar",
+    "pincode": "600020"
+  },
+  {
+    "city": "Besant Nagar",
+    "pincode": "600090"
+  },
+  {
+    "city": "Velachery",
+    "pincode": "600042"
+  },
+  {
+    "city": "Perungudi",
+    "pincode": "600096"
+  },
+  {
+    "city": "Sholinganallur",
+    "pincode": "600119"
+  },
+  {
+    "city": "Medavakkam",
+    "pincode": "600100"
+  },
+  {
+    "city": "Kovilambakkam",
+    "pincode": "600100"
+  },
+  {
+    "city": "Pallikaranai",
+    "pincode": "600100"
+  },
+  {
+    "city": "Nanganallur",
+    "pincode": "600061"
+  },
+  {
+    "city": "Mylapore",
+    "pincode": "600004"
+  },
+  {
+    "city": "Triplicane",
+    "pincode": "600005"
+  },
+  {
+    "city": "Royapuram",
+    "pincode": "600013"
+  },
+  {
+    "city": "George Town",
+    "pincode": "600001"
+  },
+  {
+    "city": "Parrys",
+    "pincode": "600001"
+  },
+  {
+    "city": "Sowcarpet",
+    "pincode": "600079"
+  },
+  {
+    "city": "North Chennai",
+    "pincode": "600001"
+  },
+  {
+    "city": "South Chennai",
+    "pincode": "600020"
+  },
+  {
+    "city": "Central Chennai",
+    "pincode": "600002"
+  },
+  {
+    "city": "West Chennai",
+    "pincode": "600087"
+  },
+  {
+    "city": "East Chennai",
+    "pincode": "600015"
+  },
+  {
+    "city": "Gandhi Nagar",
+    "pincode": "600020"
+  },
+  {
+    "city": "Ashok Nagar",
+    "pincode": "600083"
+  },
+  {
+    "city": "K.K. Nagar",
+    "pincode": "600078"
+  },
+  {
+    "city": "Vadapalani",
+    "pincode": "600026"
+  },
+  {
+    "city": "Saligramam",
+    "pincode": "600093"
+  },
+  {
+    "city": "Virugambakkam",
+    "pincode": "600092"
+  },
+  {
+    "city": "Valasaravakkam",
+    "pincode": "600087"
+  },
+  {
+    "city": "Ramapuram",
+    "pincode": "600089"
+  },
+  {
+    "city": "Mugalivakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Manapakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Alwarpet",
+    "pincode": "600018"
+  },
+  {
+    "city": "Teynampet",
+    "pincode": "600018"
+  },
+  {
+    "city": "Nungambakkam",
+    "pincode": "600034"
+  },
+  {
+    "city": "Chetpet",
+    "pincode": "600031"
+  },
+  {
+    "city": "Kilpauk",
+    "pincode": "600010"
+  },
+  {
+    "city": "Aminjikarai",
+    "pincode": "600029"
+  },
+  {
+    "city": "Arumbakkam",
+    "pincode": "600106"
+  },
+  {
+    "city": "Koyambedu",
+    "pincode": "600107"
+  },
+  {
+    "city": "Poonamallee High Road",
+    "pincode": "600083"
+  },
+  {
+    "city": "Arcot Road",
+    "pincode": "600087"
+  },
+  {
+    "city": "Mount Road",
+    "pincode": "600002"
+  },
+  {
+    "city": "Cathedral Road",
+    "pincode": "600014"
+  },
+  {
+    "city": "Santhome",
+    "pincode": "600004"
+  },
+  {
+    "city": "Mandaveli",
+    "pincode": "600028"
+  },
+  {
+    "city": "R.A. Puram",
+    "pincode": "600028"
+  },
+  {
+    "city": "Kotturpuram",
+    "pincode": "600085"
+  },
+  {
+    "city": "Guindy",
+    "pincode": "600032"
+  },
+  {
+    "city": "Saidapet",
+    "pincode": "600015"
+  },
+  {
+    "city": "Jafferkhanpet",
+    "pincode": "600083"
+  },
+  {
+    "city": "West Mambalam",
+    "pincode": "600033"
+  },
+  {
+    "city": "Ayodhya Mandapam",
+    "pincode": "600023"
+  },
+  {
+    "city": "Gopalapuram",
+    "pincode": "600087"
+  },
+  {
+    "city": "Nungambakkam",
+    "pincode": "600034"
+  },
+  {
+    "city": "Egmore",
+    "pincode": "600008"
+  },
+  {
+    "city": "Chetput",
+    "pincode": "600031"
+  },
+  {
+    "city": "Nungambakkam",
+    "pincode": "600034"
+  },
+  {
+    "city": "Kodambakkam",
+    "pincode": "600024"
+  },
+  {
+    "city": "Vadapalani",
+    "pincode": "600026"
+  },
+  {
+    "city": "Ashok Nagar",
+    "pincode": "600083"
+  },
+  {
+    "city": "K.K. Nagar",
+    "pincode": "600078"
+  },
+  {
+    "city": "T. Nagar",
+    "pincode": "600017"
+  },
+  {
+    "city": "Nandanam",
+    "pincode": "600035"
+  },
+  {
+    "city": "Adyar",
+    "pincode": "600020"
+  },
+  {
+    "city": "Besant Nagar",
+    "pincode": "600090"
+  },
+  {
+    "city": "Thiruvanmiyur",
+    "pincode": "600041"
+  },
+  {
+    "city": "Kottivakkam",
+    "pincode": "600041"
+  },
+  {
+    "city": "Palavakkam",
+    "pincode": "600041"
+  },
+  {
+    "city": "Neelangarai",
+    "pincode": "600041"
+  },
+  {
+    "city": "Injambakkam",
+    "pincode": "600041"
+  },
+  {
+    "city": "Uthandi",
+    "pincode": "600119"
+  },
+  {
+    "city": "Kanathur",
+    "pincode": "600119"
+  },
+  {
+    "city": "Muttukadu",
+    "pincode": "600119"
+  },
+  {
+    "city": "Chengalpattu",
+    "pincode": "603001"
+  },
+  {
+    "city": "Mahabalipuram",
+    "pincode": "603104"
+  },
+  {
+    "city": "Kanchipuram",
+    "pincode": "631501"
+  },
+  {
+    "city": "Sriperumbudur",
+    "pincode": "602105"
+  },
+  {
+    "city": "Oragadam",
+    "pincode": "602105"
+  },
+  {
+    "city": "Maraimalai Nagar",
+    "pincode": "603209"
+  },
+  {
+    "city": "Guduvanchery",
+    "pincode": "603202"
+  },
+  {
+    "city": "Urapakkam",
+    "pincode": "603202"
+  },
+  {
+    "city": "Vandalur",
+    "pincode": "600048"
+  },
+  {
+    "city": "Perungalathur",
+    "pincode": "600063"
+  },
+  {
+    "city": "Kolapakkam",
+    "pincode": "600063"
+  },
+  {
+    "city": "Mangadu",
+    "pincode": "600122"
+  },
+  {
+    "city": "Kundrathur",
+    "pincode": "600069"
+  },
+  {
+    "city": "Poonamallee",
+    "pincode": "600056"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Ambattur",
+    "pincode": "600053"
+  },
+  {
+    "city": "Tiruninravur",
+    "pincode": "600077"
+  },
+  {
+    "city": "Pattabiram",
+    "pincode": "600072"
+  },
+  {
+    "city": "Hindustan College",
+    "pincode": "600072"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Red Hills",
+    "pincode": "600052"
+  },
+  {
+    "city": "Puzhal",
+    "pincode": "600066"
+  },
+  {
+    "city": "Sholavaram",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ponneri",
+    "pincode": "601204"
+  },
+  {
+    "city": "Minjur",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ennore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Manali",
+    "pincode": "600068"
+  },
+  {
+    "city": "Tiruvottiyur",
+    "pincode": "600019"
+  },
+  {
+    "city": "Kathivakkam",
+    "pincode": "600019"
+  },
+  {
+    "city": "Wimco Nagar",
+    "pincode": "600057"
+  },
+  {
+    "city": "Ernavore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Korattur",
+    "pincode": "600080"
+  },
+  {
+    "city": "Padi",
+    "pincode": "600050"
+  },
+  {
+    "city": "Ambattur OT",
+    "pincode": "600053"
+  },
+  {
+    "city": "Ayapakkam",
+    "pincode": "600077"
+  },
+  {
+    "city": "Thirumullaivoyal",
+    "pincode": "600062"
+  },
+  {
+    "city": "Annanoor",
+    "pincode": "600050"
+  },
+  {
+    "city": "Thiruverkadu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Paruthipattu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Maduravoyal",
+    "pincode": "600095"
+  },
+  {
+    "city": "Koyambedu",
+    "pincode": "600107"
+  },
+  {
+    "city": "Arumbakkam",
+    "pincode": "600106"
+  },
+  {
+    "city": "Kalkaji",
+    "pincode": "600095"
+  },
+  {
+    "city": "Nerkundram",
+    "pincode": "600107"
+  },
+  {
+    "city": "Valasaravakkam",
+    "pincode": "600087"
+  },
+  {
+    "city": "Ramapuram",
+    "pincode": "600089"
+  },
+  {
+    "city": "Gerugambakkam",
+    "pincode": "600122"
+  },
+  {
+    "city": "Mugalivakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Manapakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Porur",
+    "pincode": "600116"
+  },
+  {
+    "city": "Kundrathur",
+    "pincode": "600069"
+  },
+  {
+    "city": "Mangadu",
+    "pincode": "600122"
+  },
+  {
+    "city": "Poonamallee",
+    "pincode": "600056"
+  },
+  {
+    "city": "Iyyappanthangal",
+    "pincode": "600056"
+  },
+  {
+    "city": "Kattupakkam",
+    "pincode": "600056"
+  },
+  {
+    "city": "Paruthipattu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Thiruverkadu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Ayapakkam",
+    "pincode": "600077"
+  },
+  {
+    "city": "Tiruninravur",
+    "pincode": "600077"
+  },
+  {
+    "city": "Pattabiram",
+    "pincode": "600072"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Ambattur",
+    "pincode": "600053"
+  },
+  {
+    "city": "Thirumullaivoyal",
+    "pincode": "600062"
+  },
+  {
+    "city": "Annanoor",
+    "pincode": "600050"
+  },
+  {
+    "city": "Padi",
+    "pincode": "600050"
+  },
+  {
+    "city": "Korattur",
+    "pincode": "600080"
+  },
+  {
+    "city": "Puzhal",
+    "pincode": "600066"
+  },
+  {
+    "city": "Red Hills",
+    "pincode": "600052"
+  },
+  {
+    "city": "Cholavaram",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ponneri",
+    "pincode": "601204"
+  },
+  {
+    "city": "Minjur",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ennore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Manali",
+    "pincode": "600068"
+  },
+  {
+    "city": "Tiruvottiyur",
+    "pincode": "600019"
+  },
+  {
+    "city": "Kathivakkam",
+    "pincode": "600019"
+  },
+  {
+    "city": "Wimco Nagar",
+    "pincode": "600057"
+  },
+  {
+    "city": "Ernavore",
+    "pincode": "600057"
+  },
+  {
+    "city": "North Chennai",
+    "pincode": "600001"
+  },
+  {
+    "city": "South Chennai",
+    "pincode": "600020"
+  },
+  {
+    "city": "Central Chennai",
+    "pincode": "600002"
+  },
+  {
+    "city": "West Chennai",
+    "pincode": "600087"
+  },
+  {
+    "city": "East Chennai",
+    "pincode": "600015"
+  },
+  {
+    "city": "Gandhi Nagar",
+    "pincode": "600020"
+  },
+  {
+    "city": "Ashok Nagar",
+    "pincode": "600083"
+  },
+  {
+    "city": "K.K. Nagar",
+    "pincode": "600078"
+  },
+  {
+    "city": "Vadapalani",
+    "pincode": "600026"
+  },
+  {
+    "city": "Saligramam",
+    "pincode": "600093"
+  },
+  {
+    "city": "Virugambakkam",
+    "pincode": "600092"
+  },
+  {
+    "city": "Valasaravakkam",
+    "pincode": "600087"
+  },
+  {
+    "city": "Ramapuram",
+    "pincode": "600089"
+  },
+  {
+    "city": "Mugalivakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Manapakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Alwarpet",
+    "pincode": "600018"
+  },
+  {
+    "city": "Teynampet",
+    "pincode": "600018"
+  },
+  {
+    "city": "Nungambakkam",
+    "pincode": "600034"
+  },
+  {
+    "city": "Chetpet",
+    "pincode": "600031"
+  },
+  {
+    "city": "Kilpauk",
+    "pincode": "600010"
+  },
+  {
+    "city": "Aminjikarai",
+    "pincode": "600029"
+  },
+  {
+    "city": "Arumbakkam",
+    "pincode": "600106"
+  },
+  {
+    "city": "Koyambedu",
+    "pincode": "600107"
+  },
+  {
+    "city": "Poonamallee High Road",
+    "pincode": "600083"
+  },
+  {
+    "city": "Arcot Road",
+    "pincode": "600087"
+  },
+  {
+    "city": "Mount Road",
+    "pincode": "600002"
+  },
+  {
+    "city": "Cathedral Road",
+    "pincode": "600014"
+  },
+  {
+    "city": "Santhome",
+    "pincode": "600004"
+  },
+  {
+    "city": "Mandaveli",
+    "pincode": "600028"
+  },
+  {
+    "city": "R.A. Puram",
+    "pincode": "600028"
+  },
+  {
+    "city": "Kotturpuram",
+    "pincode": "600085"
+  },
+  {
+    "city": "Guindy",
+    "pincode": "600032"
+  },
+  {
+    "city": "Saidapet",
+    "pincode": "600015"
+  },
+  {
+    "city": "Jafferkhanpet",
+    "pincode": "600083"
+  },
+  {
+    "city": "West Mambalam",
+    "pincode": "600033"
+  },
+  {
+    "city": "Ayodhya Mandapam",
+    "pincode": "600023"
+  },
+  {
+    "city": "Gopalapuram",
+    "pincode": "600087"
+  },
+  {
+    "city": "Nungambakkam",
+    "pincode": "600034"
+  },
+  {
+    "city": "Egmore",
+    "pincode": "600008"
+  },
+  {
+    "city": "Chetput",
+    "pincode": "600031"
+  },
+  {
+    "city": "Nungambakkam",
+    "pincode": "600034"
+  },
+  {
+    "city": "Kodambakkam",
+    "pincode": "600024"
+  },
+  {
+    "city": "Vadapalani",
+    "pincode": "600026"
+  },
+  {
+    "city": "Ashok Nagar",
+    "pincode": "600083"
+  },
+  {
+    "city": "K.K. Nagar",
+    "pincode": "600078"
+  },
+  {
+    "city": "T. Nagar",
+    "pincode": "600017"
+  },
+  {
+    "city": "Nandanam",
+    "pincode": "600035"
+  },
+  {
+    "city": "Adyar",
+    "pincode": "600020"
+  },
+  {
+    "city": "Besant Nagar",
+    "pincode": "600090"
+  },
+  {
+    "city": "Thiruvanmiyur",
+    "pincode": "600041"
+  },
+  {
+    "city": "Kottivakkam",
+    "pincode": "600041"
+  },
+  {
+    "city": "Palavakkam",
+    "pincode": "600041"
+  },
+  {
+    "city": "Neelangarai",
+    "pincode": "600041"
+  },
+  {
+    "city": "Injambakkam",
+    "pincode": "600041"
+  },
+  {
+    "city": "Uthandi",
+    "pincode": "600119"
+  },
+  {
+    "city": "Kanathur",
+    "pincode": "600119"
+  },
+  {
+    "city": "Muttukadu",
+    "pincode": "600119"
+  },
+  {
+    "city": "Chengalpattu",
+    "pincode": "603001"
+  },
+  {
+    "city": "Mahabalipuram",
+    "pincode": "603104"
+  },
+  {
+    "city": "Kanchipuram",
+    "pincode": "631501"
+  },
+  {
+    "city": "Sriperumbudur",
+    "pincode": "602105"
+  },
+  {
+    "city": "Oragadam",
+    "pincode": "602105"
+  },
+  {
+    "city": "Maraimalai Nagar",
+    "pincode": "603209"
+  },
+  {
+    "city": "Guduvanchery",
+    "pincode": "603202"
+  },
+  {
+    "city": "Urapakkam",
+    "pincode": "603202"
+  },
+  {
+    "city": "Vandalur",
+    "pincode": "600048"
+  },
+  {
+    "city": "Perungalathur",
+    "pincode": "600063"
+  },
+  {
+    "city": "Kolapakkam",
+    "pincode": "600063"
+  },
+  {
+    "city": "Mangadu",
+    "pincode": "600122"
+  },
+  {
+    "city": "Kundrathur",
+    "pincode": "600069"
+  },
+  {
+    "city": "Poonamallee",
+    "pincode": "600056"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Ambattur",
+    "pincode": "600053"
+  },
+  {
+    "city": "Tiruninravur",
+    "pincode": "600077"
+  },
+  {
+    "city": "Pattabiram",
+    "pincode": "600072"
+  },
+  {
+    "city": "Hindustan College",
+    "pincode": "600072"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Red Hills",
+    "pincode": "600052"
+  },
+  {
+    "city": "Puzhal",
+    "pincode": "600066"
+  },
+  {
+    "city": "Sholavaram",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ponneri",
+    "pincode": "601204"
+  },
+  {
+    "city": "Minjur",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ennore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Manali",
+    "pincode": "600068"
+  },
+  {
+    "city": "Tiruvottiyur",
+    "pincode": "600019"
+  },
+  {
+    "city": "Kathivakkam",
+    "pincode": "600019"
+  },
+  {
+    "city": "Wimco Nagar",
+    "pincode": "600057"
+  },
+  {
+    "city": "Ernavore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Korattur",
+    "pincode": "600080"
+  },
+  {
+    "city": "Padi",
+    "pincode": "600050"
+  },
+  {
+    "city": "Ambattur OT",
+    "pincode": "600053"
+  },
+  {
+    "city": "Ayapakkam",
+    "pincode": "600077"
+  },
+  {
+    "city": "Thirumullaivoyal",
+    "pincode": "600062"
+  },
+  {
+    "city": "Annanoor",
+    "pincode": "600050"
+  },
+  {
+    "city": "Thiruverkadu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Paruthipattu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Maduravoyal",
+    "pincode": "600095"
+  },
+  {
+    "city": "Koyambedu",
+    "pincode": "600107"
+  },
+  {
+    "city": "Arumbakkam",
+    "pincode": "600106"
+  },
+  {
+    "city": "Kalkaji",
+    "pincode": "600095"
+  },
+  {
+    "city": "Nerkundram",
+    "pincode": "600107"
+  },
+  {
+    "city": "Valasaravakkam",
+    "pincode": "600087"
+  },
+  {
+    "city": "Ramapuram",
+    "pincode": "600089"
+  },
+  {
+    "city": "Gerugambakkam",
+    "pincode": "600122"
+  },
+  {
+    "city": "Mugalivakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Manapakkam",
+    "pincode": "600125"
+  },
+  {
+    "city": "Porur",
+    "pincode": "600116"
+  },
+  {
+    "city": "Kundrathur",
+    "pincode": "600069"
+  },
+  {
+    "city": "Mangadu",
+    "pincode": "600122"
+  },
+  {
+    "city": "Poonamallee",
+    "pincode": "600056"
+  },
+  {
+    "city": "Iyyappanthangal",
+    "pincode": "600056"
+  },
+  {
+    "city": "Kattupakkam",
+    "pincode": "600056"
+  },
+  {
+    "city": "Paruthipattu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Thiruverkadu",
+    "pincode": "600077"
+  },
+  {
+    "city": "Ayapakkam",
+    "pincode": "600077"
+  },
+  {
+    "city": "Tiruninravur",
+    "pincode": "600077"
+  },
+  {
+    "city": "Pattabiram",
+    "pincode": "600072"
+  },
+  {
+    "city": "Avadi",
+    "pincode": "600071"
+  },
+  {
+    "city": "Ambattur",
+    "pincode": "600053"
+  },
+  {
+    "city": "Thirumullaivoyal",
+    "pincode": "600062"
+  },
+  {
+    "city": "Annanoor",
+    "pincode": "600050"
+  },
+  {
+    "city": "Padi",
+    "pincode": "600050"
+  },
+  {
+    "city": "Korattur",
+    "pincode": "600080"
+  },
+  {
+    "city": "Puzhal",
+    "pincode": "600066"
+  },
+  {
+    "city": "Red Hills",
+    "pincode": "600052"
+  },
+  {
+    "city": "Cholavaram",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ponneri",
+    "pincode": "601204"
+  },
+  {
+    "city": "Minjur",
+    "pincode": "601204"
+  },
+  {
+    "city": "Ennore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Manali",
+    "pincode": "600068"
+  },
+  {
+    "city": "Tiruvottiyur",
+    "pincode": "600019"
+  },
+  {
+    "city": "Kathivakkam",
+    "pincode": "600019"
+  },
+  {
+    "city": "Wimco Nagar",
+    "pincode": "600057"
+  },
+  {
+    "city": "Ernavore",
+    "pincode": "600057"
+  },
+  {
+    "city": "Coimbatore",
+    "pincode": "641001"
+  },
+  {
+    "city": "Gandhipuram",
+    "pincode": "641012"
+  },
+  {
+    "city": "RS Puram",
+    "pincode": "641002"
+  },
+  {
+    "city": "Tatabad",
+    "pincode": "641014"
+  },
+  {
+    "city": "Siddhapudur",
+    "pincode": "641018"
+  },
+  {
+    "city": "P.N. Palayam",
+    "pincode": "641037"
+  },
+  {
+    "city": "Saibaba Colony",
+    "pincode": "641011"
+  },
+  {
+    "city": "Vadavalli",
+    "pincode": "641041"
+  },
+  {
+    "city": " peelamedu",
+    "pincode": "641004"
+  },
+  {
+    "city": "Sungam",
+    "pincode": "641015"
+  },
+  {
+    "city": "Town Hall",
+    "pincode": "641001"
+  },
+  {
+    "city": "Ukkadam",
+    "pincode": "641006"
+  },
+  {
+    "city": "Ganapathy",
+    "pincode": "641006"
+  },
+  {
+    "city": "Papanaickenpalayam",
+    "pincode": "641037"
+  },
+  {
+    "city": "Saravanampatti",
+    "pincode": "641028"
+  },
+  {
+    "city": "Kalapatti",
+    "pincode": "641028"
+  },
+  {
+    "city": "Eachanari",
+    "pincode": "641021"
+  },
+  {
+    "city": "SITRA",
+    "pincode": "641014"
+  },
+  {
+    "city": "Lakshmi Mills",
+    "pincode": "641014"
+  },
+  {
+    "city": "Singanallur",
+    "pincode": "641005"
+  },
+  {
+    "city": "Puliakulam",
+    "pincode": "641015"
+  },
+  {
+    "city": "Ramanathapuram",
+    "pincode": "641045"
+  },
+  {
+    "city": "Podanur",
+    "pincode": "641023"
+  },
+  {
+    "city": "Sundarapuram",
+    "pincode": "641024"
+  },
+  {
+    "city": "Kuniyamuthur",
+    "pincode": "641008"
+  },
+  {
+    "city": "Madukkarai",
+    "pincode": "641105"
+  },
+  {
+    "city": "Malumichampatti",
+    "pincode": "641050"
+  },
+  {
+    "city": "Ondipudur",
+    "pincode": "641021"
+  },
+  {
+    "city": "Vellalore",
+    "pincode": "641020"
+  },
+  {
+    "city": "Chinniampalayam",
+    "pincode": "641029"
+  },
+  {
+    "city": "Neelambur",
+    "pincode": "641062"
+  },
+  {
+    "city": "Irugur",
+    "pincode": "641016"
+  },
+  {
+    "city": "Sulur",
+    "pincode": "641402"
+  },
+  {
+    "city": "Kurumbanampalayam",
+    "pincode": "641107"
+  },
+  {
+    "city": "Thudiyalur",
+    "pincode": "641034"
+  },
+  {
+    "city": "Veerapandi",
+    "pincode": "641020"
+  },
+  {
+    "city": "Periyanaickenpalayam",
+    "pincode": "641020"
+  },
+  {
+    "city": "Narasipuram",
+    "pincode": "641020"
+  },
+  {
+    "city": "Idikarai",
+    "pincode": "641020"
+  },
+  {
+    "city": "Vadavalli",
+    "pincode": "641041"
+  },
+  {
+    "city": "Marudhamalai",
+    "pincode": "641046"
+  },
+  {
+    "city": "Vadavalli",
+    "pincode": "641041"
+  },
+  {
+    "city": "Kovaipudur",
+    "pincode": "641042"
+  },
+  {
+    "city": "Kalapatti",
+    "pincode": "641028"
+  },
+  {
+    "city": "Saravanampatti",
+    "pincode": "641028"
+  },
+  {
+    "city": "Keeranatham",
+    "pincode": "641028"
+  },
+  {
+    "city": "Vellalore",
+    "pincode": "641020"
+  },
+  {
+    "city": "Chinniampalayam",
+    "pincode": "641029"
+  },
+  {
+    "city": "Neelambur",
+    "pincode": "641062"
+  },
+  {
+    "city": "Irugur",
+    "pincode": "641016"
+  },
+  {
+    "city": "Sulur",
+    "pincode": "641402"
+  },
+  {
+    "city": "Kurumbanampalayam",
+    "pincode": "641107"
+  },
+  {
+    "city": "Thudiyalur",
+    "pincode": "641034"
+  },
+  {
+    "city": "Veerapandi",
+    "pincode": "641020"
+  },
+  {
+    "city": "Periyanaickenpalayam",
+    "pincode": "641020"
+  },
+  {
+    "city": "Narasipuram",
+    "pincode": "641020"
+  },
+  {
+    "city": "Idikarai",
+    "pincode": "641020"
+  },
+  {
+    "city": "Vadavalli",
+    "pincode": "641041"
+  },
+  {
+    "city": "Marudhamalai",
+    "pincode": "641046"
+  },
+  {
+    "city": "Vadavalli",
+    "pincode": "641041"
+  },
+  {
+    "city": "Kovaipudur",
+    "pincode": "641042"
+  },
+  {
+    "city": "Madurai",
+    "pincode": "625001"
+  },
+  {
+    "city": "Anna Nagar",
+    "pincode": "625020"
+  },
+  {
+    "city": "K.K. Nagar",
+    "pincode": "625020"
+  },
+  {
+    "city": "T. Nagar",
+    "pincode": "625017"
+  },
+  {
+    "city": "Goripalayam",
+    "pincode": "625014"
+  },
+  {
+    "city": "Simakkal",
+    "pincode": "625014"
+  },
+  {
+    "city": "Sellur",
+    "pincode": "625010"
+  },
+  {
+    "city": "Thirumalai Nayak Mahal",
+    "pincode": "625014"
+  },
+  {
+    "city": "Meenakshi Temple",
+    "pincode": "625001"
+  },
+  {
+    "city": "Alagarkoil",
+    "pincode": "625014"
+  },
+  {
+    "city": "Tallakulam",
+    "pincode": "625020"
+  },
+  {
+    "city": "Pandian Nagar",
+    "pincode": "625020"
+  },
+  {
+    "city": "S.S. Colony",
+    "pincode": "625010"
+  },
+  {
+    "city": "Villapuram",
+    "pincode": "625014"
+  },
+  {
+    "city": "Kochadai",
+    "pincode": "625016"
+  },
+  {
+    "city": "Thirupparankundram",
+    "pincode": "625005"
+  },
+  {
+    "city": "Tirumangalam",
+    "pincode": "625006"
+  },
+  {
+    "city": "Othakadai",
+    "pincode": "625016"
+  },
+  {
+    "city": "Arapalayam",
+    "pincode": "625016"
+  },
+  {
+    "city": "Kalavasal",
+    "pincode": "625016"
+  },
+  {
+    "city": "Viraganur",
+    "pincode": "625016"
+  },
+  {
+    "city": "Thirunagar",
+    "pincode": "625006"
+  },
+  {
+    "city": "Sathamangalam",
+    "pincode": "625010"
+  },
+  {
+    "city": "Mannadi",
+    "pincode": "625014"
+  },
+  {
+    "city": "North Gate",
+    "pincode": "625001"
+  },
+  {
+    "city": "East Gate",
+    "pincode": "625001"
+  },
+  {
+    "city": "West Gate",
+    "pincode": "625001"
+  },
+  {
+    "city": "South Gate",
+    "pincode": "625001"
+  },
+  {
+    "city": "Melur",
+    "pincode": "625106"
+  },
+  {
+    "city": "Usilampatti",
+    "pincode": "625532"
+  },
+  {
+    "city": "Theni",
+    "pincode": "625531"
+  },
+  {
+    "city": "Dindigul",
+    "pincode": "624001"
+  },
+  {
+    "city": "Trichy",
+    "pincode": "620001"
+  },
+  {
+    "city": "Srirangam",
+    "pincode": "620006"
+  },
+  {
+    "city": "Thillai Nagar",
+    "pincode": "620017"
+  },
+  {
+    "city": "Cantonment",
+    "pincode": "620001"
+  },
+  {
+    "city": "Woraiyur",
+    "pincode": "620003"
+  },
+  {
+    "city": "K.K. Nagar",
+    "pincode": "620021"
+  },
+  {
+    "city": "Thiruverumbur",
+    "pincode": "620015"
+  },
+  {
+    "city": "Manachanallur",
+    "pincode": "621204"
+  },
+  {
+    "city": "Lalgudi",
+    "pincode": "621206"
+  },
+  {
+    "city": "Samayapuram",
+    "pincode": "621205"
+  },
+  {
+    "city": "Musiri",
+    "pincode": "621206"
+  },
+  {
+    "city": "Thuraiyur",
+    "pincode": "621010"
+  },
+  {
+    "city": "Perambalur",
+    "pincode": "621212"
+  },
+  {
+    "city": "Ariyalur",
+    "pincode": "621701"
+  },
+  {
+    "city": "Salem",
+    "pincode": "636001"
+  },
+  {
+    "city": "Yercaud",
+    "pincode": "636601"
+  },
+  {
+    "city": "Mettur",
+    "pincode": "636401"
+  },
+  {
+    "city": "Attur",
+    "pincode": "636101"
+  },
+  {
+    "city": "Omalur",
+    "pincode": "636302"
+  },
+  {
+    "city": "Edappadi",
+    "pincode": "636106"
+  },
+  {
+    "city": "Sankagiri",
+    "pincode": "637401"
+  },
+  {
+    "city": "Erode",
+    "pincode": "638001"
+  },
+  {
+    "city": "Gobichettipalayam",
+    "pincode": "638474"
+  },
+  {
+    "city": "Bhavani",
+    "pincode": "638459"
+  },
+  {
+    "city": "Sathyamangalam",
+    "pincode": "638401"
+  },
+  {
+    "city": "Tiruppur",
+    "pincode": "641604"
+  },
+  {
+    "city": "Coimbatore",
+    "pincode": "641001"
+  },
+  {
+    "city": "Pollachi",
+    "pincode": "642001"
+  },
+  {
+    "city": "Udumalpet",
+    "pincode": "642126"
+  },
+  {
+    "city": "Tirunelveli",
+    "pincode": "627001"
+  },
+  {
+    "city": "Palayamkottai",
+    "pincode": "627002"
+  },
+  {
+    "city": "Tenkasi",
+    "pincode": "627811"
+  },
+  {
+    "city": "Courtallam",
+    "pincode": "627802"
+  },
+  {
+    "city": "Sankarankovil",
+    "pincode": "627756"
+  },
+  {
+    "city": "Vikramasingapuram",
+    "pincode": "627421"
+  },
+  {
+    "city": "Ambasamudram",
+    "pincode": "627425"
+  },
+  {
+    "city": "Nagercoil",
+    "pincode": "629001"
+  },
+  {
+    "city": "Kanyakumari",
+    "pincode": "629702"
+  },
+  {
+    "city": "Marthandam",
+    "pincode": "629165"
+  },
+  {
+    "city": "Thuckalay",
+    "pincode": "629157"
+  },
+  {
+    "city": "Vellore",
+    "pincode": "632001"
+  },
+  {
+    "city": "Arcot",
+    "pincode": "632503"
+  },
+  {
+    "city": "Ranipet",
+    "pincode": "632401"
+  },
+  {
+    "city": "Ambur",
+    "pincode": "635802"
+  },
+  {
+    "city": "Gudiyatham",
+    "pincode": "632852"
+  },
+  {
+    "city": "Vaniyambadi",
+    "pincode": "635751"
+  },
+  {
+    "city": "Tirupathur",
+    "pincode": "635601"
+  },
+  {
+    "city": "Krishnagiri",
+    "pincode": "635001"
+  },
+  {
+    "city": "Hosur",
+    "pincode": "635117"
+  },
+  {
+    "city": "Dharmapuri",
+    "pincode": "636701"
+  },
+  {
+    "city": "Salem",
+    "pincode": "636001"
+  },
+  {
+    "city": "Namakkal",
+    "pincode": "637001"
+  },
+  {
+    "city": "Karur",
+    "pincode": "639001"
+  },
+  {
+    "city": "Thanjavur",
+    "pincode": "613001"
+  },
+  {
+    "city": "Tiruchirappalli",
+    "pincode": "620001"
+  },
+  {
+    "city": "Pudukkottai",
+    "pincode": "622001"
+  },
+  {
+    "city": "Nagapattinam",
+    "pincode": "611001"
+  },
+  {
+    "city": "Nagore",
+    "pincode": "611002"
+  },
+  {
+    "city": "Velankanni",
+    "pincode": "611014"
+  },
+  {
+    "city": "Sirkali",
+    "pincode": "611102"
+  },
+  {
+    "city": "Mayiladuthurai",
+    "pincode": "609001"
+  },
+  {
+    "city": "Kumbakonam",
+    "pincode": "612001"
+  },
+  {
+    "city": "Thiruvarur",
+    "pincode": "610001"
+  },
+  {
+    "city": "Mannargudi",
+    "pincode": "614001"
+  },
+  {
+    "city": "Thiruthuraipoondi",
+    "pincode": "614704"
+  },
+  {
+    "city": "Pattukkottai",
+    "pincode": "614601"
+  },
+  {
+    "city": "Orathanadu",
+    "pincode": "614626"
+  },
+  {
+    "city": "Peravurani",
+    "pincode": "614704"
+  },
+  {
+    "city": "Karaikal",
+    "pincode": "609602"
+  },
+  {
+    "city": "Pondicherry",
+    "pincode": "605001"
+  },
+  {
+    "city": "Cuddalore",
+    "pincode": "607001"
+  },
+  {
+    "city": "Neyveli",
+    "pincode": "607801"
+  },
+  {
+    "city": "Chidambaram",
+    "pincode": "608001"
+  },
+  {
+    "city": "Villupuram",
+    "pincode": "605601"
+  },
+  {
+    "city": "Tindivanam",
+    "pincode": "604301"
+  },
+  {
+    "city": "Gingee",
+    "pincode": "604151"
+  },
+  {
+    "city": "Tiruvannamalai",
+    "pincode": "606001"
+  },
+  {
+    "city": "Polur",
+    "pincode": "606903"
+  },
+  {
+    "city": "Cheyyar",
+    "pincode": "604407"
+  },
+  {
+    "city": "Kanchipuram",
+    "pincode": "631501"
+  },
+  {
+    "city": "Chengalpattu",
+    "pincode": "603001"
+  },
+  {
+    "city": "Tiruvallur",
+    "pincode": "602001"
+  },
+  {
+    "city": "Arakkonam",
+    "pincode": "631233"
+  },
+  {
+    "city": "Sholinghur",
+    "pincode": "631109"
+  },
+  {
+    "city": "Thiruttani",
+    "pincode": "631209"
+  },
+  {
+    "city": "Nagari",
+    "pincode": "631101"
+  },
+  {
+    "city": "Puttur",
+    "pincode": "517583"
+  },
+  {
+    "city": "Tirupati",
+    "pincode": "517501"
+  },
+  {
+    "city": "Renigunta",
+    "pincode": "517520"
+  },
+  {
+    "city": "Srikalahasti",
+    "pincode": "517644"
+  },
+  {
+    "city": "Nellore",
+    "pincode": "524001"
+  },
+  {
+    "city": "Gudur",
+    "pincode": "524101"
+  },
+  {
+    "city": "Naidupet",
+    "pincode": "524201"
+  },
+  {
+    "city": "Kavali",
+    "pincode": "524201"
+  },
+  {
+    "city": "Ongole",
+    "pincode": "523001"
+  },
+  {
+    "city": "Bapatla",
+    "pincode": "522101"
+  },
+  {
+    "city": "Chirala",
+    "pincode": "523187"
+  },
+  {
+    "city": "Tenali",
+    "pincode": "522201"
+  },
+  {
+    "city": "Guntur",
+    "pincode": "522001"
+  },
+  {
+    "city": "Vijayawada",
+    "pincode": "520010"
+  },
+  {
+    "city": "Machilipatnam",
+    "pincode": "521001"
+  },
+  {
+    "city": "Gudivada",
+    "pincode": "521301"
+  },
+  {
+    "city": "Eluru",
+    "pincode": "534001"
+  },
+  {
+    "city": "Rajahmundry",
+    "pincode": "533101"
+  },
+  {
+    "city": "Kakinada",
+    "pincode": "533001"
+  },
+  {
+    "city": "Visakhapatnam",
+    "pincode": "530001"
+  },
+  {
+    "city": "Vizianagaram",
+    "pincode": "535002"
+  },
+  {
+    "city": "Srikakulam",
+    "pincode": "532001"
+  },
+  {
+    "city": "Berhampur",
+    "pincode": "760001"
+  },
+  {
+    "city": "Bhubaneswar",
+    "pincode": "751001"
+  },
+  {
+    "city": "Cuttack",
+    "pincode": "753001"
+  },
+  {
+    "city": "Puri",
+    "pincode": "752001"
+  },
+  {
+    "city": "Kolkata",
+    "pincode": "700001"
+  },
+  {
+    "city": "Howrah",
+    "pincode": "711101"
+  },
+  {
+    "city": "Durgapur",
+    "pincode": "713201"
+  },
+  {
+    "city": "Asansol",
+    "pincode": "713301"
+  },
+  {
+    "city": "Siliguri",
+    "pincode": "734001"
+  },
+  {
+    "city": "Darjeeling",
+    "pincode": "734101"
+  },
+  {
+    "city": "Guwahati",
+    "pincode": "781001"
+  },
+  {
+    "city": "Shillong",
+    "pincode": "793001"
+  },
+  {
+    "city": "Imphal",
+    "pincode": "795001"
+  },
+  {
+    "city": "Aizawl",
+    "pincode": "796001"
+  },
+  {
+    "city": "Agartala",
+    "pincode": "799001"
+  },
+  {
+    "city": "Kohima",
+    "pincode": "797001"
+  },
+  {
+    "city": "Dimapur",
+    "pincode": "797112"
+  },
+  {
+    "city": "Itanagar",
+    "pincode": "791111"
+  },
+  {
+    "city": "Gangtok",
+    "pincode": "737101"
+  },
+  {
+    "city": "Patna",
+    "pincode": "800001"
+  },
+  {
+    "city": "Gaya",
+    "pincode": "823001"
+  },
+  {
+    "city": "Bhagalpur",
+    "pincode": "812001"
+  },
+  {
+    "city": "Muzaffarpur",
+    "pincode": "842002"
+  },
+  {
+    "city": "Darbhanga",
+    "pincode": "846004"
+  },
+  {
+    "city": "Purnia",
+    "pincode": "854301"
+  },
+  {
+    "city": "Ranchi",
+    "pincode": "834001"
+  },
+  {
+    "city": "Jamshedpur",
+    "pincode": "831001"
+  },
+  {
+    "city": "Dhanbad",
+    "pincode": "826001"
+  },
+  {
+    "city": "Bokaro",
+    "pincode": "827009"
+  },
+  {
+    "city": "Hazaribagh",
+    "pincode": "825301"
+  },
+  {
+    "city": "Deoghar",
+    "pincode": "814112"
+  },
+  {
+    "city": "Raipur",
+    "pincode": "492001"
+  },
+  {
+    "city": "Bilaspur",
+    "pincode": "495001"
+  },
+  {
+    "city": "Durg",
+    "pincode": "491001"
+  },
+  {
+    "city": "Bhubaneswar",
+    "pincode": "751001"
+  },
+  {
+    "city": "Cuttack",
+    "pincode": "753001"
+  },
+  {
+    "city": "Puri",
+    "pincode": "752001"
+  },
+  {
+    "city": "Rourkela",
+    "pincode": "769001"
+  },
+  {
+    "city": "Sambalpur",
+    "pincode": "768001"
+  },
+  {
+    "city": "Brahmapur",
+    "pincode": "760001"
+  },
+  {
+    "city": "Bhubaneswar",
+    "pincode": "751001"
+  },
+  {
+    "city": "Cuttack",
+    "pincode": "753001"
+  },
+  {
+    "city": "Puri",
+    "pincode": "752001"
+  },
+  {
+    "city": "Rourkela",
+    "pincode": "769001"
+  },
+  {
+    "city": "Sambalpur",
+    "pincode": "768001"
+  },
+  {
+    "city": "Brahmapur",
+    "pincode": "760001"
+  }
+]

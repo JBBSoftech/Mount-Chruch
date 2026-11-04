@@ -1,0 +1,164 @@
+/* Church Management — calendar popup (react-datepicker) aligned with design reference */
+
+.react-datepicker-popper.cm-datepicker-popper {
+  z-index: 3000;
+}
+
+.cm-datepicker-wrapper {
+  display: block;
+  width: 100%;
+}
+
+.cm-datepicker-wrapper .react-datepicker-wrapper {
+  display: block;
+  width: 100%;
+}
+
+.cm-datepicker-wrapper .react-datepicker__input-container {
+  display: block;
+  width: 100%;
+}
+
+.cm-datepicker-wrapper .react-datepicker__input-container input.form-control {
+  width: 100%;
+}
+
+.react-datepicker {
+  font-family: 'Source Sans 3', system-ui, sans-serif;
+  font-size: 0.875rem;
+  background-color: #fff;
+  color: #1a2b3c;
+  border: 1px solid rgba(26, 58, 92, 0.18);
+  border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(26, 58, 92, 0.12);
+  overflow: hidden;
+}
+
+.react-datepicker__header {
+  text-align: center;
+  background-color: #e8ecf1;
+  border-bottom: 1px solid rgba(26, 58, 92, 0.12);
+  padding: 10px 8px 12px;
+  border-top-left-radius: 12px;
+  border-top-right-radius: 12px;
+}
+
+.react-datepicker__header:not(.react-datepicker__header--has-time-select) {
+  border-top-right-radius: 12px;
+}
+
+.react-datepicker__current-month,
+.react-datepicker-year-header {
+  font-family: 'Lora', Georgia, serif;
+  font-weight: 600;
+  font-size: 1rem;
+  color: #0f172a;
+  margin-bottom: 8px;
+  padding: 0 36px;
+}
+
+.react-datepicker__navigation {
+  top: 12px;
+}
+
+.react-datepicker__navigation-icon::before {
+  border-color: #94a3b8;
+  border-width: 2px 2px 0 0;
+  height: 7px;
+  width: 7px;
+  top: 8px;
+}
+
+.react-datepicker__navigation:hover *::before {
+  border-color: #475569;
+}
+
+.react-datepicker__year-dropdown-container--select,
+.react-datepicker__month-dropdown-container--select {
+  display: inline-block;
+  margin: 0 4px 4px;
+}
+
+.react-datepicker__month-select,
+.react-datepicker__year-select {
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 0.8125rem;
+  padding: 6px 28px 6px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(26, 58, 92, 0.2);
+  background-color: #fff;
+  color: #1a2b3c;
+  cursor: pointer;
+  appearance: auto;
+}
+
+.react-datepicker__month-select:focus,
+.react-datepicker__year-select:focus {
+  outline: 2px solid rgba(45, 95, 138, 0.35);
+  outline-offset: 1px;
+}
+
+.react-datepicker__day-names {
+  margin-top: 4px;
+}
+
+.react-datepicker__day-name {
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  width: 2.25rem;
+  line-height: 2.25rem;
+  margin: 0.1rem;
+}
+
+.react-datepicker__month {
+  margin: 6px 8px 10px;
+}
+
+.react-datepicker__day {
+  font-family: 'Source Sans 3', sans-serif;
+  width: 2.25rem;
+  line-height: 2.25rem;
+  margin: 0.1rem;
+  border-radius: 8px;
+  color: #1a2b3c;
+}
+
+.react-datepicker__day:hover {
+  background-color: #f1f5f9 !important;
+  border-radius: 8px;
+}
+
+.react-datepicker__day--outside-month {
+  color: #94a3b8;
+}
+
+.react-datepicker__day--disabled {
+  color: #cbd5e1 !important;
+}
+
+.react-datepicker__day--selected,
+.react-datepicker__day--keyboard-selected {
+  background-color: #c6dbef !important;
+  color: #0f172a !important;
+  font-weight: 700;
+  border-radius: 8px;
+}
+
+.react-datepicker__day--selected:hover,
+.react-datepicker__day--keyboard-selected:hover {
+  background-color: #b6d4ec !important;
+}
+
+.react-datepicker__day--today {
+  font-weight: 600;
+}
+
+.react-datepicker__triangle {
+  display: none;
+}
+
+.react-datepicker-popper[data-placement^='bottom'] .react-datepicker__triangle {
+  display: none;
+}

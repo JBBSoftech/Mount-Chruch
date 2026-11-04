@@ -1,0 +1,15 @@
+.iconImage {
+  width: 36px;
+  height: 36px;
+  opacity: 0.7;
+}
+
+.iconArrow {
+  width: 18px;
+  height: 18px;
+}
+
+.fullWidthButton {
+  width: 100%;
+  justify-content: center;
+}

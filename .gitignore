@@ -1,0 +1,40 @@
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Build files
+dist/
+build/
+coverage/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Runtime files
+.tmp/
+temp/
+
+# IDE files
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Private keys and certificates
+*.pem
+*.key
+
+# Next.js build output
+.next/
+out/
+
+# Backup files
+*.backup
+*.backup-*

@@ -1,0 +1,410 @@
+/* Admin-only data-table UI — #2D3E50 theme */
+.wrapper {
+  font-family: 'Segoe UI', sans-serif;
+  min-height: 100%;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  background-color: white;
+  min-height: 120px;
+  width: 100%;
+  padding: 0;
+}
+
+.title {
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(22px, 4vw, 37px);
+  font-weight: 700;
+  color: #2D3E50;
+  margin: 25px 0 0 63px;
+}
+
+.subtitle {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  color: #718096;
+  margin: 0 0 0 63px;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  margin: 40px 40px 0 0;
+}
+
+.btnExport {
+  background: #dfeaef;
+  color: #131313;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: 'Public Sans', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: background 0.18s;
+  height: 40px;
+}
+
+.btnExport:hover {
+  background: #c5d9e8;
+}
+
+.btnExport:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btnAdd {
+  background: #2D3E50;
+  color: #fff;
+  border: none;
+  padding: 10px 22px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'Public Sans', sans-serif;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: background 0.18s;
+}
+
+.btnAdd:hover {
+  background: #1e2d3d;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 0;
+  background: #fff;
+}
+
+.tab {
+  padding: 14px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: 'Public Sans', sans-serif;
+  color: #64748b;
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.tab:hover {
+  color: #2D3E50;
+}
+
+.tabActive {
+  color: #2D3E50;
+  border-bottom-color: #2D3E50;
+}
+
+.alert {
+  padding: 10px 16px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+
+.alertDanger {
+  background: #fff5f5;
+  color: #c53030;
+  border: 1px solid #feb2b2;
+}
+
+.alertSuccess {
+  background: #f0fff4;
+  color: #276749;
+  border: 1px solid #9ae6b4;
+}
+
+.card {
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  min-width: 560px;
+  background-color: #f7fafc;
+}
+
+.table thead tr {
+  background: #2D3E50;
+  border-radius: 8px;
+}
+
+.table thead th {
+  color: #fff;
+  font-family: 'Public Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 14px 18px;
+  text-align: left;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+
+.table thead th:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+
+.table thead th:last-child {
+  text-align: center;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.table tbody {
+  background: #ffffff;
+}
+
+.table tbody tr {
+  border: 1.06px solid #e4e4e4;
+  border-radius: 8px;
+}
+
+.table tbody tr:hover {
+  background: #ebf0f8;
+}
+
+.table tbody td {
+  padding: 13px 18px;
+  font-size: 14px;
+  font-family: 'Inter', sans-serif;
+  vertical-align: middle;
+}
+
+.cellEllipsis {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.table tbody td.colActions {
+  text-align: center;
+}
+
+.empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: #718096;
+  font-size: 14px;
+}
+
+.btnView {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+
+.btnView:hover {
+  background: #ebf0f8;
+}
+
+.btnIconEdit {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 17px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #1e293b;
+}
+
+.btnIconEdit:hover {
+  background: #ebf0f8;
+}
+
+.btnIconDelete {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 17px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  color: #dc2626;
+}
+
+.btnIconDelete:hover {
+  background: #fef2f2;
+}
+
+.actionGroup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 20px;
+  background: #ffffff;
+  border-top: 1px solid #e2e8f0;
+}
+
+.footer .rowsSelect {
+  flex-shrink: 0;
+}
+
+.footer .pagination {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.rowsSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #4a5568;
+}
+
+.rowsSelect select {
+  border: 1px solid #cbd5e0;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: #2d3748;
+  background: #fff;
+  cursor: pointer;
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.pageBtn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid #cbd5e0;
+  background: #fff;
+  color: #4a5568;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.pageBtn:hover:not(:disabled) {
+  background: #ebf0f8;
+  border-color: #2D3E50;
+  color: #2D3E50;
+}
+
+.pageBtn.active {
+  background: #2D3E50;
+  color: #fff;
+  border-color: #2D3E50;
+  font-weight: 600;
+}
+
+.pageBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pageDots {
+  font-size: 13px;
+  color: #718096;
+  padding: 0 4px;
+}
+
+.embeddedPanel {
+  padding-top: 8px;
+}
+
+.viewModalHeader {
+  position: relative;
+  padding-right: 72px;
+}
+
+.viewModalHeader h3 {
+  font-family: 'Manrope', sans-serif;
+  margin: 0;
+  padding-right: 40px;
+}
+
+.btnPdfIcon {
+  position: absolute;
+  top: 50%;
+  right: 44px;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 22px;
+  color: #2D3E50;
+  padding: 4px 6px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btnPdfIcon:hover {
+  color: #1e2d3d;
+}
+
+@media (max-width: 600px) {
+  .table thead th,
+  .table tbody td {
+    padding: 11px 12px;
+    font-size: 13px;
+  }
+  .footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

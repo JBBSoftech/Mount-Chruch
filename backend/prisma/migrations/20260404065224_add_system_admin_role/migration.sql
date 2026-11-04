@@ -1,0 +1,5 @@
+-- AlterEnum
+ALTER TYPE "UserRole" ADD VALUE 'SYSTEM_ADMIN';
+
+-- AlterTable
+ALTER TABLE "User" ALTER COLUMN "churchId" DROP NOT NULL;

@@ -1,0 +1,373 @@
+/* ── Reset & base ── */
+.wrapper {
+  font-family: 'Segoe UI', sans-serif;
+  min-height: 100vh;
+  padding: 24px 16px;
+  box-sizing: border-box;
+  background-color: var(--bg);
+}
+
+/* ── Header row ── */
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 20px;
+  background-color: white;
+  height: 120px;
+  width: 100%;
+}
+.title {
+  font-family: 'Manrope', sans-serif;
+  font-size: clamp(22px, 4vw, 37px);
+  font-weight: 700;
+  color: #1a202c;
+  margin: 25px 0 0px 63px;
+}
+.subtitle {
+  font-size: 13px;
+  color: #718096;
+  margin: 0px 0px 0px 63px;
+}
+.btnExcel {
+  background:#DFEAEF;
+  color: #131313;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: 'Public Sans', sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: background 0.18s;
+  flex-shrink: 0;
+  height: 40px;
+}
+.btnExcel:hover { background: #274d7a; }
+.btnExcel:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btnExcelFamilies {
+  background:#DFEAEF;
+  color: #131313;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  font-family: 'Public Sans', sans-serif;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  transition: background 0.18s;
+  flex-shrink: 0;
+  height: 40px;
+  margin: 40px 40px 0 0;
+}
+.btnExcelFamilies:hover { background: #274d7a; }
+.btnExcelFamilies:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.btnPrimary {
+  background: #33598D;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  transition: background 0.18s;
+}
+.btnPrimary:hover { background: #274d7a; }
+
+.btnSecondary {
+  background: #33598D;
+  color: #fff;
+  border: none;
+  padding: 10px 20px;
+  border-radius: 30px;
+  cursor: pointer;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  transition: background 0.18s;
+}
+.btnSecondary:hover { background: #274d7a; }
+
+.buttonGroup {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 40px 40px 0 0;
+  flex-wrap: wrap;
+}
+
+.actionButtons {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+}
+
+/* ── Alert ── */
+.alert {
+  padding: 10px 16px;
+  border-radius: 6px;
+  margin-bottom: 16px;
+  font-size: 14px;
+}
+.alertDanger { background: #FFF5F5; color: #C53030; border: 1px solid #FEB2B2; }
+
+/* ── Card / table wrapper ── */
+.card {
+  background: #FFFFFF;
+  overflow: hidden;
+}
+
+/* ── Table ── */
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0 8px;
+  min-width: 560px;
+  background-color: var(--bg);
+}
+.table thead tr {
+  background: #33598D;
+  border-radius: 8px;
+}
+.table thead th {
+  color: #fff;
+  font-family: 'Public Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 14px 18px;
+  text-align: left;
+  white-space: nowrap;
+  letter-spacing: 0.02em;
+}
+.table thead th:first-child {
+  border-top-left-radius: 8px;
+  border-bottom-left-radius: 8px;
+}
+.table thead th:last-child { 
+  text-align: center;
+  border-top-right-radius: 8px;
+  border-bottom-right-radius: 8px;
+}
+
+.table tbody {
+  background: #FFFFFF;
+}
+.table tbody tr {
+  border: 1.06px solid #E4E4E4;
+  border-radius: 8px;
+}
+
+.table tbody tr:hover { background: #EBF0F8; }
+
+.table tbody td {
+  padding: 13px 18px;
+  font-size: 14px;
+  font-family: 'Inter', sans-serif;
+  vertical-align: middle;
+}
+.table tbody td:last-child { text-align: center; }
+
+.familyId {
+  font-size: 13px;
+  color: #727272;
+}
+
+.btnPdfIcon {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 22px;
+  color: #ffffff;
+  padding: 4px 6px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.btnPdfIcon:hover {
+  color: #e0e0e0;
+}
+
+/* Force PDF icon to be white in modal header */
+.modal-header button i.bi-filetype-pdf {
+  color: #ffffff !important;
+}
+.headName {
+  font-weight: 500;
+}
+.membersBadge {
+  display: inline-block;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* ── Generate PDF button ── */
+.btnPdf {
+  background: #33598D;
+  color: #fff;
+  border: none;
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  transition: background 0.18s, transform 0.12s;
+}
+.btnPdf:hover { background: #274d7a; transform: scale(1.03); }
+.btnPdf:active { transform: scale(0.98); }
+
+/* ── View icon button ── */
+.btnView {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  transition: background 0.15s;
+}
+.btnView:hover { background: #EBF0F8; }
+
+/* ── Empty / loading state ── */
+.empty {
+  text-align: center;
+  padding: 48px 20px;
+  color: #718096;
+  font-size: 14px;
+}
+.empty a { color: #33598D; text-decoration: none; }
+.empty a:hover { text-decoration: underline; }
+.emptyLink {
+  background: none;
+  border: none;
+  color: #33598D;
+  cursor: pointer;
+  text-decoration: underline;
+  font-size: 14px;
+  padding: 0;
+}
+.emptyLink:hover { text-decoration: underline; }
+
+/* ── Footer: rows-per-page + pagination ── */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 14px 20px;
+  background: var(--bg);
+  border-radius: 0 0 10px 0px;
+}
+
+.footer .rowsSelect {
+  flex-shrink: 0;
+}
+
+.footer .pagination {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+}
+
+.rowsSelect {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #4A5568;
+}
+.rowsSelect select {
+  border: 1px solid #CBD5E0;
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 13px;
+  color: #2D3748;
+  background: #fff;
+  cursor: pointer;
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pageBtn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  border: 1px solid #CBD5E0;
+  background: #fff;
+  color: #4A5568;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+.pageBtn:hover:not(:disabled) { background: #EBF0F8; border-color: #33598D; color: #33598D; }
+.pageBtn.active { background: #33598D; color: #fff; border-color: #33598D; font-weight: 600; }
+.pageBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.pageDots {
+  font-size: 13px;
+  color: #718096;
+  padding: 0 4px;
+}
+
+/* ── Responsive tweaks ── */
+@media (max-width: 768px) {
+  .buttonGroup { margin: 30px 30px 0 0; gap: 10px; }
+  .btnPrimary, .btnSecondary, .btnExcel { padding: 9px 18px; font-size: 14px; height: 38px; }
+}
+
+@media (max-width: 600px) {
+  .wrapper { padding: 16px 10px; }
+  .table thead th,
+  .table tbody td { padding: 11px 12px; font-size: 13px; }
+  .footer { flex-direction: column; align-items: flex-start; }
+  .btnPdf { font-size: 12px; padding: 6px 10px; }
+  .buttonGroup { margin: 20px 20px 0 0; gap: 8px; }
+  .btnPrimary, .btnSecondary, .btnExcel { padding: 8px 16px; font-size: 13px; height: 36px; }
+}
+@media (min-width: 1400px) {
+  .wrapper { padding: 32px 48px; }
+  .table thead th,
+  .table tbody td { padding: 16px 22px; font-size: 15px; }
+}
+@media (min-width: 1920px) {
+  .wrapper { padding: 40px 80px; }
+}

@@ -1,0 +1,190 @@
+require("dotenv").config();
+const express = require("express");
+const cors = require("cors");
+const path = require("path");
+
+const prisma = require("./config/db");
+const { connectRedis, disconnectRedis } = require("./config/redis");
+
+// Run migration on startup
+async function runMigration() {
+  try {
+    await prisma.$executeRaw`
+      ALTER TABLE "MarriageService" 
+      ALTER COLUMN "groomRationCard" TYPE TEXT,
+      ALTER COLUMN "brideRationCard" TYPE TEXT
+    `;
+    console.log('✓ Migration completed: groomRationCard and brideRationCard fields are now TEXT type');
+  } catch (error) {
+    // Ignore if columns are already TEXT or other expected errors
+    if (!error.message.includes('already exists') && !error.message.includes('type text')) {
+      console.log('Migration note:', error.message);
+    }
+  }
+}
+
+const authRoutes = require("./routes/auth.routes");
+const churchRoutes = require("./routes/church.routes");
+const adminRoutes = require("./routes/admin.routes");
+const churchConfigRoutes = require("./routes/church-config.routes");
+const memberRoutes = require("./routes/member.routes");
+const familyRoutes = require("./routes/family.routes");
+const serviceRoutes = require("./routes/service.routes");
+const attendanceRoutes = require("./routes/attendance.routes");
+const visitorRoutes = require("./routes/visitor.routes");
+const missionaryRoutes = require("./routes/missionary.routes");
+const managementRoutes = require("./routes/management.routes");
+const uploadRoutes = require("./routes/upload.routes");
+const reportsRoutes = require("./routes/reports.routes");
+const auditRoutes = require("./routes/audit.routes");
+const locationRoutes = require("./routes/location.routes");
+const newBelieverRoutes = require("./routes/newBeliever.routes");
+const { errorHandler } = require("./middleware/error.middleware");
+const { generalLimiter, authLimiter, formLimiter, uploadLimiter } = require("./middleware/rateLimit.middleware");
+const { requestLogger, errorLogger } = require("./middleware/logger.middleware");
+
+const app = express();
+
+// ── Trust proxy ─────────────────────────────────────────────────────────────
+// REQUIRED in production whenever this app sits behind a reverse proxy / load
+// balancer (Nginx, AWS ALB, Cloudflare, devtunnels, etc.) — which it does here
+// (your CORS list already includes an EC2 IP and a devtunnels.ms host).
+// Without this, express-rate-limit (and req.ip generally) will key off the
+// proxy's IP instead of the real client IP: every visitor can share one
+// bucket (mass lockouts) or X-Forwarded-For gets trusted blindly (spoofable).
+//
+// Set this to the NUMBER OF PROXY HOPS in front of your Node process:
+//   - Single Nginx / single ALB in front of Node directly       -> 1
+//   - Cloudflare -> ALB -> Node (two hops)                       -> 2
+//   - Local dev / no proxy in front of Node                      -> false (default)
+// If unsure, start with 1 and verify req.ip matches the real client IP for a
+// request coming through your actual production proxy.
+app.set('trust proxy', 1);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    const allowed = [
+      process.env.FRONTEND_URL || "http://localhost:3000",
+      "http://localhost:3000",
+      "http://127.0.0.1:3000",
+      "http://13.204.122.28",
+      "http://13.204.122.28:3000",
+      "https://nfzkcn6n-3000.inc1.devtunnels.ms"
+    ];
+    if (!origin || allowed.includes(origin) || /\.devtunnels\.ms$/.test(origin)) {
+      callback(null, true);
+    } else {
+      callback(new Error("Not allowed by CORS"));
+    }
+  },
+  credentials: true,
+  methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"]
+}));
+
+app.use(express.json({ limit: "50mb" }));
+app.use(express.urlencoded({ extended: true, limit: "50mb" }));
+app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
+
+app.use(requestLogger);
+
+app.use("/api/auth", authLimiter, authRoutes);
+app.use("/api/churches", generalLimiter, churchRoutes);
+app.use("/api/admin", generalLimiter, adminRoutes);
+app.use("/api/church-config", generalLimiter, churchConfigRoutes);
+app.use("/api/members", formLimiter, memberRoutes);
+app.use("/api/families", formLimiter, familyRoutes);
+app.use("/api/services", formLimiter, serviceRoutes);
+app.use("/api/attendance", formLimiter, attendanceRoutes);
+app.use("/api/visitors", formLimiter, visitorRoutes);
+app.use("/api/missionaries", generalLimiter, missionaryRoutes);
+app.use("/api/management", generalLimiter, managementRoutes);
+app.use("/api/upload", uploadLimiter, uploadRoutes);
+app.use("/api/reports", generalLimiter, reportsRoutes);
+app.use("/api/locations", generalLimiter, locationRoutes);
+app.use("/api/audit", generalLimiter, auditRoutes);
+app.use("/api/new-believers", formLimiter, newBelieverRoutes);
+
+app.get("/api/health", (req, res) => res.json({ status: "ok", time: new Date() }));
+
+// Error logging — must be AFTER routes, BEFORE error handler
+app.use(errorLogger);
+
+// Global error handler — always logs the real stack, sends clean JSON
+app.use((err, req, res, next) => {
+  const status = err.status || err.statusCode || 500;
+  console.error(`Request error: ${req.method} ${req.path} - ${err.message}`);
+  if (process.env.NODE_ENV === "development") console.error(err.stack);
+
+  if (typeof errorHandler === "function") {
+    return errorHandler(err, req, res, next);
+  }
+
+  res.status(status).json({
+    message: err.message || "Internal server error",
+    ...(process.env.NODE_ENV === "development" && { stack: err.stack }),
+  });
+});
+
+const PORT = process.env.PORT || 5000;
+
+async function startServer() {
+  try {
+    // Test database connection before starting server
+    console.log("Testing database connection...");
+    try {
+      await prisma.$connect();
+      console.log("Database connection successful");
+      // Run migration after successful connection
+      if (process.env.RUN_DB_MIGRATIONS === "true") {
+  console.log("Database migrations enabled");
+  await runMigration();
+} else {
+  console.log("Database migrations skipped");
+}
+    } catch (dbError) {
+      console.error("Database connection failed:", dbError.message);
+      console.error("Server will continue but database operations may fail");
+    }
+
+    await connectRedis();
+    console.log("Server initialization started");
+
+    const server = app.listen(PORT, () => {
+      console.log(`Server running on port ${PORT}`);
+      console.log("API server ready");
+    });
+
+    server.on("error", (err) => {
+      if (err.code === "EADDRINUSE") {
+        console.error(`Port ${PORT} already in use. Stop the existing server first.`);
+        process.exit(1);
+      }
+      console.error("Server error:", err.message);
+      process.exit(1);
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
+}
+
+// ── Graceful shutdown — single place, db.js does NOT register these ───────────
+const shutdown = async (signal) => {
+  try {
+    console.log(`${signal} received - initiating graceful shutdown`);
+    await prisma.$disconnect();
+    await disconnectRedis();
+  } catch (e) {
+    console.error("Shutdown error:", e?.message || e);
+  } finally {
+    process.exit(0);
+  }
+};
+
+process.on("SIGINT",  () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+startServer();
+
+module.exports = app;
