@@ -43,18 +43,35 @@ function DetailRow({ label, value }) {
  * @param {() => void} [props.onEdit]
  * @param {() => void} [props.onDelete]
  */
-export default function FamilyMembersViewModal({ open, onClose, member, onEdit, onDelete }) {
+export default function FamilyMembersViewModal({
+  open,
+  onClose,
+  member,
+  onEdit,
+  onDelete
+}) {
+  const { showToast } = useToast();
+
+  const { displayUrl: resolvedMemberPhoto } = useProfilePhotoUrl(
+    member?.memberPhoto || member?.photo
+  );
+
+  const { displayUrl: resolvedFamilyPhoto } = useProfilePhotoUrl(
+    member?.family?.familyPhoto
+  );
+
   if (!open || !member) return null;
 
-  // Check if member is an error object or invalid
-  if (typeof member !== 'object' || member.type || member.error || !member.id) {
+  if (
+    typeof member !== 'object' ||
+    member.type ||
+    member.error ||
+    !member.id
+  ) {
     console.error('Invalid member data received:', member);
     return null;
   }
 
-  const { showToast } = useToast();
-  const { displayUrl: resolvedMemberPhoto } = useProfilePhotoUrl(member.memberPhoto || member.photo);
-  const { displayUrl: resolvedFamilyPhoto } = useProfilePhotoUrl(member.family?.familyPhoto);
 
   const fetchAsDataUrl = async (url) => {
     if (!url) return '';

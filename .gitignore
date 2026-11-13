@@ -38,3 +38,13 @@ out/
 # Backup files
 *.backup
 *.backup-*
+
+# Uploaded user files
+backend/uploads/
+
+# Document backups
+document/Before Update/
+
+# Playwright generated files
+frontend/playwright-report/
+frontend/test-results/

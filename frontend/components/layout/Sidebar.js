@@ -7,7 +7,7 @@ import { useEnabledServices } from '../../hooks/useEnabledServices';
 import { isServicesHubActivePath } from '../../lib/serviceHubLinks';
 import { useActionModal } from '../../context/ActionModalContext';
 import { useAuth } from '../../context/AuthContext';
-import api from '../../lib/api';
+import { usePermission } from '../../context/permisiioncontext';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 
 const DASHBOARD_PREFETCH_ROUTES = [
@@ -1067,7 +1067,7 @@ export default function Sidebar() {
   const sidebarNavRef      = useRef(null);
   const prevActiveGroupRef = useRef(null);
 
-  const [churchCoreFeatures, setChurchCoreFeatures] = useState(null);
+  const { churchCoreFeatures } = usePermission();
   const [mounted,            setMounted]            = useState(false);
   const [openGroups,         setOpenGroups]         = useState(DEFAULT_OPEN_GROUPS);
   const [isMobileOpen,       setIsMobileOpen]       = useState(false);
@@ -1089,20 +1089,7 @@ export default function Sidebar() {
     DASHBOARD_PREFETCH_ROUTES.forEach((href) => router.prefetch(href));
   }, [mounted, user, router]);
 
-  const fetchChurchCoreFeatures = useCallback(async () => {
-    const churchId = user?.churchId;
-    if (!churchId || user?.role === 'SYSTEM_ADMIN') return;
-    try {
-      const { data: cfg } = await api.get(`/church-config/${churchId}`);
-      if (cfg?.settings?.coreFeatures) setChurchCoreFeatures(cfg.settings.coreFeatures);
-    } catch (err) {
-      console.error('Church config fetch failed:', err.message);
-    }
-  }, [user?.churchId, user?.role]);
 
-  useEffect(() => {
-    if (user?.churchId && user?.role !== 'SYSTEM_ADMIN') fetchChurchCoreFeatures();
-  }, [user?.churchId, user?.role, fetchChurchCoreFeatures]);
 
   const normPathname = useMemo(() => normPath(pathname), [pathname]);
 

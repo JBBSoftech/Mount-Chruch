@@ -2,6 +2,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import api from '../lib/api';
 import Cookies from 'js-cookie';
+const enabledServicesRequests = new Map();
 
 function getCacheKey(user) {
   if (!user?.churchId) return null;
@@ -60,67 +61,106 @@ function resolveUser(authUser) {
   }
 }
 
-export function useEnabledServices(authUser) {
-  const user = resolveUser(authUser);
-  const skipFetch = user?.role === 'SYSTEM_ADMIN';
-  const cacheKey = getCacheKey(user);
 
-  const [services, setServices] = useState(() => {
-    if (skipFetch) return [];
-    return readCache(cacheKey) ?? [];
-  });
-  const [loading, setLoading] = useState(() => {
-    if (skipFetch) return false;
-    return !readCache(cacheKey);
-  });
+export function useEnabledServices(authUser) {
+  // Keep the initial state identical on server and client.
+  const [user, setUser] = useState(authUser ?? null);
+  const [services, setServices] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [lastFetch, setLastFetch] = useState(null);
+
   const userRef = useRef(user);
   userRef.current = user;
 
-  const fetchEnabledServices = useCallback(async () => {
-    const currentUser = userRef.current;
-    if (currentUser?.role === 'SYSTEM_ADMIN' || !currentUser?.churchId) {
-      setServices([]);
-      setLoading(false);
-      return;
+  const skipFetch = user?.role === 'SYSTEM_ADMIN';
+
+  // Read cookies only after the component mounts.
+  useEffect(() => {
+    setUser(resolveUser(authUser));
+  }, [authUser]);
+
+const fetchEnabledServices = useCallback(async () => {
+  const currentUser = userRef.current;
+
+  if (
+    currentUser?.role === 'SYSTEM_ADMIN' ||
+    !currentUser?.churchId
+  ) {
+    setServices([]);
+    setLoading(false);
+    return;
+  }
+
+  const key = getCacheKey(currentUser);
+  const cached = readCache(key);
+
+  if (cached) {
+    setServices(cached);
+    setLoading(false);
+    return;
+  }
+
+  try {
+    let request = enabledServicesRequests.get(key);
+
+    if (!request) {
+      request = api.get(
+        `/church-config/${currentUser.churchId}/enabled`
+      )
+        .then((res) => {
+          const allEnabled = (
+            Array.isArray(res.data) ? res.data : []
+          ).filter((s) => s?.enabled);
+
+          const final = filterServices(allEnabled, currentUser);
+
+          writeCache(key, final);
+
+          return final;
+        })
+        .finally(() => {
+          enabledServicesRequests.delete(key);
+        });
+
+      enabledServicesRequests.set(key, request);
     }
 
-    const key = getCacheKey(currentUser);
-    const cached = readCache(key);
-    if (cached) {
-      setServices(cached);
-      setLoading(false);
-      return;
-    }
+    const final = await request;
 
-    try {
-      const res = await api.get(`/church-config/${currentUser.churchId}/enabled`);
-      const allEnabled = (Array.isArray(res.data) ? res.data : []).filter((s) => s?.enabled);
-      const final = filterServices(allEnabled, currentUser);
-      writeCache(key, final);
-      setServices(final);
-      setLastFetch(Date.now());
-    } catch (err) {
-      console.error('Failed to fetch enabled services:', err);
-      setServices([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    setServices(final);
+    setLastFetch(Date.now());
+  } catch (err) {
+    console.error('Failed to fetch enabled services:', err);
+    setServices([]);
+  } finally {
+    setLoading(false);
+  }
+}, []);
 
   useEffect(() => {
+    // Wait until the user has been resolved.
+    if (!user) return;
+
     if (skipFetch) {
       setServices([]);
       setLoading(false);
       return;
     }
-    if (loading) fetchEnabledServices();
-  }, [skipFetch, loading, fetchEnabledServices, user?.churchId, user?.role]);
+
+    if (loading) {
+      fetchEnabledServices();
+    }
+  }, [user, skipFetch, loading, fetchEnabledServices]);
 
   const refetch = useCallback(() => {
     if (userRef.current?.role === 'SYSTEM_ADMIN') return;
+
     const key = getCacheKey(userRef.current);
-    if (key) localStorage.removeItem(key);
+
+    if (key) {
+      localStorage.removeItem(key);
+    }
+
     setLoading(true);
   }, []);
 

@@ -11,6 +11,7 @@ import {
 
 const PermissionContext = createContext(null);
 
+
 export const usePermission = () => {
   const context = useContext(PermissionContext);
   if (!context) {
@@ -23,6 +24,7 @@ export const PermissionProvider = ({ children }) => {
   const [permissions, setPermissions] = useState(DEFAULT_PERMISSION_CONFIG);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(null);
+  const [churchCoreFeatures, setChurchCoreFeatures] = useState(null);
 
   useEffect(() => {
     const userData = typeof window !== 'undefined' ? JSON.parse(Cookies.get('user') || '{}') : {};
@@ -39,6 +41,8 @@ export const PermissionProvider = ({ children }) => {
       const res = await api.get(`/church-config/${churchId}`);
       const config = res.data || {};
       
+      setChurchCoreFeatures(config.settings?.coreFeatures || null);
+
       // Transform the existing config to new permission structure
       const transformedPermissions = {
         headings: {
@@ -150,6 +154,7 @@ export const PermissionProvider = ({ children }) => {
     permissions,
     loading,
     user,
+    churchCoreFeatures,
     isHeadingEnabled,
     isServiceEnabled,
     isActionAllowed,

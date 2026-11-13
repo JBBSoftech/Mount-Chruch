@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Cookies from 'js-cookie';
 import api from '../../../lib/api';
 import { useActionModal } from '../../../context/ActionModalContext';
@@ -36,6 +36,11 @@ const EMPTY = {
   address: '',
   contactNo: ''
 };
+
+const PREFIXES = ['Mr', 'Mrs', 'Ms'];
+const cardStyle = { border: '1px solid #e2e8f0', borderRadius: 8, padding: 12, backgroundColor: '#f8fafc' };
+const inputStyle = { width: '100%', padding: 8, border: '1px solid #ccc', borderRadius: 4 };
+const errStyle = { color: '#DC2626', fontSize: 12, margin: '4px 0 0 0' };
 
 export default function PrayeRoomMinister() {
   const { confirmDelete, showSuccess } = useActionModal();
@@ -89,33 +94,53 @@ export default function PrayeRoomMinister() {
     }).finally(() => setLoading(false));
   }, []);
 
-  // Member autocomplete effect
-  useEffect(() => {
-    const q = String(form.ministerName || '').trim();
-    const looksLikeMemberId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
-    const minLen = looksLikeMemberId ? 1 : 2;
+// Member autocomplete effect
+const memberSearchTimerRef = useRef(null);
+const memberSearchRequestRef = useRef(0);
+const skipNextSearchRef = useRef(false);
 
-    if (q.length < minLen) {
+useEffect(() => {
+  clearTimeout(memberSearchTimerRef.current);
+  const requestId = ++memberSearchRequestRef.current;
+
+  if (skipNextSearchRef.current) {
+    skipNextSearchRef.current = false;
+    return undefined;
+  }
+
+  const q = String(form.ministerName || '').trim();
+  const looksLikeMemberId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
+  const minLen = looksLikeMemberId ? 1 : 2;
+
+  if (form.isMember !== true || q.length < minLen) {
+    setMemberSuggestions([]);
+    setShowMemberSuggestions(false);
+    return undefined;
+  }
+
+  memberSearchTimerRef.current = setTimeout(async () => {
+    try {
+      const { data } = await api.get('/members/search', { params: { q, take: 15 } });
+      if (requestId !== memberSearchRequestRef.current) return;
+      const results = Array.isArray(data) ? data : [];
+      setMemberSuggestions(results);
+      setShowMemberSuggestions(results.length > 0);
+    } catch {
+      if (requestId !== memberSearchRequestRef.current) return;
       setMemberSuggestions([]);
       setShowMemberSuggestions(false);
-      return;
     }
+  }, 300);
 
-    const handle = setTimeout(async () => {
-      try {
-        const { data } = await api.get('/members/search', { params: { q, take: 15 } });
-        setMemberSuggestions(Array.isArray(data) ? data : []);
-        if (Array.isArray(data) && data.length > 0) {
-          setShowMemberSuggestions(true);
-        }
-      } catch {
-        setMemberSuggestions([]);
-        setShowMemberSuggestions(false);
-      }
-    }, 250);
+  return () => clearTimeout(memberSearchTimerRef.current);
+}, [form.ministerName, form.isMember]);
 
-    return () => clearTimeout(handle);
-  }, [form.ministerName]);
+useEffect(() => {
+  return () => {
+    clearTimeout(memberSearchTimerRef.current);
+    memberSearchRequestRef.current += 1;
+  };
+}, []);
 
   // Calculate years in real-time when date fields change
   useEffect(() => {
@@ -195,14 +220,17 @@ export default function PrayeRoomMinister() {
     }
   };
 
-  const handleMemberSelect = (member) => {
-    setForm(p => ({ 
-      ...p, 
-      ministerName: capitalizeWords(member.name || ''),
-      isMember: true
-    }));
-    setShowMemberSuggestions(false);
-  };
+const handleMemberSelect = (member) => {
+  skipNextSearchRef.current = true;
+  setForm((p) => ({
+    ...p,
+    ministerName: capitalizeWords(member.name || ''),
+    memberId: member.id || '',
+    isMember: true,
+  }));
+  setMemberSuggestions([]);
+  setShowMemberSuggestions(false);
+};
 
   const restrictSpecialChars = (value) => {
     return value.replace(/[^a-zA-Z0-9\s.,'-]/g, '');
@@ -562,80 +590,92 @@ export default function PrayeRoomMinister() {
           <div className="form-section-title" style={{ gridColumn: '1 / -1' }}>
             Minister Information
           </div>
-        <div className="form-group" style={{ gridColumn: '1 / -1' }}>
-  <label>Member Status</label>
-  <div style={{ display: 'flex', gap: '20px', marginTop: '8px', flexWrap: 'nowrap' }}>
-    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-      <input
-        type="radio"
-        name="memberStatus"
-        checked={form.isMember === true}
-        onChange={() => set('isMember', true)}
-      />
-      <span>Member</span>
-    </label>
-    <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
-      <input
-        type="radio"
-        name="memberStatus"
-        checked={form.isMember === false}
-        onChange={() => set('isMember', false)}
-      />
-      <span>Not Member</span>
-    </label>
-  </div>
-</div>
-          <div className="form-group" style={{ position: 'relative' }}>
-            <NameInputWithPrefix
-              label="Minister Name *"
-              nameValue={form.ministerName}
-              prefixValue={form.ministerPrefix}
-              placeholderText="Enter minister's full name"
-              error={fieldErrors.ministerName}
-              onPrefixChange={(value) => set('ministerPrefix', value)}
-              onNameChange={(value) => handleInputChange('ministerName', value)}
-              restrictFn={restrictToLettersOnly}
-            />
-            {showMemberSuggestions && memberSuggestions.length > 0 && (
-              <div style={{
-                position: 'absolute',
-                top: '100%',
-                left: '90px',
-                right: '0',
-                backgroundColor: 'white',
-                border: '1px solid #ccc',
-                borderRadius: '4px',
-                maxHeight: '200px',
-                overflowY: 'auto',
-                zIndex: 1000,
-                boxShadow: '0 2px 8px rgba(0,0,0,0.15)'
-              }}>
-                {memberSuggestions.map((member) => (
-                  <div
-                    key={member.uniqueId}
-                    onClick={() => handleMemberSelect(member)}
-                    style={{
-                      padding: '8px 12px',
-                      cursor: 'pointer',
-                      borderBottom: '1px solid #eee',
-                      fontSize: '14px'
+
+          {/* Minister Name card */}
+          <div className="form-group" data-field="ministerName">
+            <label style={{ display: 'block', fontWeight: 600,marginTop:-20,marginLeft:5, marginBottom: 6 }}>Minister Name *</label>
+
+            <div style={cardStyle}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 30, whiteSpace: 'nowrap', paddingBottom: 10 }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    name="memberStatus"
+                    checked={form.isMember === true}
+                    onChange={() => set('isMember', true)}
+                  />
+                  Member
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: 5, cursor: 'pointer' }}>
+                  <input
+                    type="radio"
+                    name="memberStatus"
+                    checked={form.isMember === false}
+                    onChange={() => {
+                      set('isMember', false);
+                      setForm((p) => ({ ...p, memberId: '' }));
+                      setMemberSuggestions([]);
+                      setShowMemberSuggestions(false);
                     }}
-                    onMouseEnter={(e) => e.target.style.backgroundColor = '#f5f5f5'}
-                    onMouseLeave={(e) => e.target.style.backgroundColor = 'white'}
-                  >
-                    <div style={{ fontWeight: 'bold' }}>
-                      {member.name}
-                    </div>
-                    <div style={{ fontSize: '12px', color: '#666' }}>
-                      ID: {member.memberId}
-                    </div>
-                  </div>
-                ))}
+                  />
+                  Not Member
+                </label>
               </div>
-            )}
+
+              <div style={{ display: 'flex', gap: 8 }}>
+                <select
+                  value={form.ministerPrefix || ''}
+                  onChange={(e) => set('ministerPrefix', e.target.value)}
+                  style={{ width: 80, padding: 8, border: '1px solid #ccc', borderRadius: 4 }}
+                >
+                  <option value="">Select</option>
+                  {PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
+                </select>
+
+                <div style={{ flex: 1, position: 'relative' }}>
+                  <input
+                    type="text"
+                    name="ministerName"
+                    value={form.ministerName || ''}
+                    placeholder="Enter minister's full name"
+                    onChange={(e) => handleInputChange('ministerName', e.target.value)}
+                    onFocus={() => {
+                      if (form.isMember === true && memberSuggestions.length > 0) setShowMemberSuggestions(true);
+                    }}
+                    style={inputStyle}
+                  />
+
+                  {form.isMember === true && showMemberSuggestions && memberSuggestions.length > 0 && (
+                    <div
+                      style={{
+                        position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 1000,
+                        background: '#fff', border: '1px solid #ddd', borderRadius: 4,
+                        maxHeight: 180, overflowY: 'auto',
+                      }}
+                    >
+                      {memberSuggestions.map((m) => (
+                        <div
+                          key={m.id || m.memberId || m.uniqueId}
+                          onMouseDown={(e) => e.preventDefault()}
+                          onClick={() => handleMemberSelect(m)}
+                          style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: '1px solid #e5e7eb' }}
+                        >
+                          <div style={{ fontWeight: 700, textTransform: 'capitalize' }}>{m.name}</div>
+                          <div style={{ fontSize: 13, color: '#64748b', marginTop: 3 }}>{m.memberId}</div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {fieldErrors.ministerName && <p style={errStyle}>{fieldErrors.ministerName}</p>}
           </div>
-          <div className="form-group">
-            <label>Designation *</label>
+
+          {/* Designation */}
+          <div className="form-group" style={{ marginTop: -20, marginBottom: 6}}>
+            <label style={{ display: 'block', fontWeight: 600, marginBottom: 6 }}>Designation *</label>
             <input
               value={form.designation}
               onChange={(e) => handleInputChange('designation', e.target.value)}
@@ -647,12 +687,14 @@ export default function PrayeRoomMinister() {
               </div>
             )}
           </div>
+
           {form.isMember === false && (
             <>
-              <div className="form-section-title" style={{ gridColumn: '1 / -1' }}>
+              {/* Non-Member Details: unchanged from your file */}
+      <div className="form-section-title" style={{ gridColumn: '1 / -1', marginBottom: 0 }}>
                 Non-Member Details
               </div>
-              <div className="form-group">
+              <div className="form-group" style={{}}>
                 <label>First Name *</label>
                 <input
                   value={form.firstName}

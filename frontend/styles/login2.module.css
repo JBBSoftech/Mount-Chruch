@@ -175,3 +175,19 @@
   text-decoration: none;
   font-weight: 600;
 }
+
+/* Mobile responsive header */
+@media (max-width: 600px) {
+  .header {
+    margin: 20px 12px;
+    padding: 14px 12px;
+    gap: 12px;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  .logoImg {
+    height: 60px;
+    max-width: 100%;
+  }
+}

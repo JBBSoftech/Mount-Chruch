@@ -516,14 +516,14 @@ export default function MembersPage() {
       return;
     }
     
-    if (!memberId || (tab !== 'occupation' && tab !== 'education')) return;
+    if (!memberId || (tab && tab !== 'occupation' && tab !== 'education')) return;
     if (loading) return;
 
     const m = members.find(x => String(x.id) === String(memberId));
     if (!m) return;
 
     openEdit(m);
-    setActiveTab(tab);
+    setActiveTab(tab || 'personal');
     
     // Clear URL parameters to prevent reopening the edit popup
     router.replace('/dashboard/members');

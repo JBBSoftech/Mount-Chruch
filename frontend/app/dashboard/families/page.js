@@ -1,5 +1,6 @@
 'use client';
 import { useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
 import * as XLSX from 'xlsx';
 import { useAuth } from '../../../context/AuthContext';
@@ -16,6 +17,7 @@ import FamilyMembersViewModal from '../../../components/admin/FamilyMembersViewM
 
 export default function FamiliesPage() {
   const { currentChurchId } = useAuth();
+  const router = useRouter();
   const { showToast } = useToast();
   const { confirmDelete, showSuccess } = useActionModal();
   const [user, setUser] = useState(null);
@@ -394,16 +396,43 @@ export default function FamiliesPage() {
     return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
   };
 
-  const handleCopyViaLink = (familyId) => {
-    console.log('Copying via link for familyId:', familyId);
-    const viaLink = `${window.location.origin}/form/${currentChurchId}?familyId=${familyId}`;
-    console.log('Via link generated:', viaLink);
-    navigator.clipboard.writeText(viaLink).then(() => {
-      showToast('Via link copied to clipboard!');
-    }).catch(() => {
-      showToast('Failed to copy link');
-    });
-  };
+
+const handleCopyViaLink = async (familyId) => {
+  console.log('Copying via link for familyId:', familyId);
+
+  const viaLink = `${window.location.origin}/form/${currentChurchId}?familyId=${familyId}`;
+  console.log('Via link generated:', viaLink);
+
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(viaLink);
+    } else {
+      // Fallback for HTTP or browsers without Clipboard API support
+      const textArea = document.createElement('textarea');
+      textArea.value = viaLink;
+      textArea.style.position = 'fixed';
+      textArea.style.left = '-9999px';
+      textArea.style.top = '0';
+
+      document.body.appendChild(textArea);
+      textArea.focus();
+      textArea.select();
+
+      const copied = document.execCommand('copy');
+      document.body.removeChild(textArea);
+
+      if (!copied) {
+        throw new Error('Clipboard copy failed');
+      }
+    }
+
+    showToast('Via link copied to clipboard!');
+  } catch (error) {
+    console.error('Failed to copy via link:', error);
+    showToast('Failed to copy link');
+  }
+};
+
 
   const handleDeleteFamily = async (familyId, familyName) => {
     const ok = await confirmDelete({
@@ -856,6 +885,7 @@ export default function FamiliesPage() {
           member={viewingMember}
           onEdit={() => {
             setViewingMember(null);
+            router.push(`/dashboard/members?memberId=${encodeURIComponent(viewingMember.id)}`);
           }}
           onDelete={() => {
             setViewingMember(null);

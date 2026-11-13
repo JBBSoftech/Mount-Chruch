@@ -2,7 +2,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import api from '../../../lib/api';
-import Cookies from 'js-cookie';
 import jsPDF from 'jspdf';
 import * as XLSX from 'xlsx';
 import adminStyles from '../../../styles/admin.module.css';
@@ -11,6 +10,7 @@ import LoadingOverlay from '../../../components/ui/LoadingOverlay';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import { useActionModal } from '../../../context/ActionModalContext';
 import { useToast } from '../../../context/ToastContext';
+import { useAuth } from '../../../context/AuthContext';
 import { usePageSearch, normalizeSearchQuery } from '../../../hooks/usePageSearch';
 import Select from 'react-select';
 import tamilNaduCitiesData from '../../../data/tamilnadu-cities.json';
@@ -297,7 +297,7 @@ export default function AdminManagement() {
   const router = useRouter();
   const { confirmDelete, showSuccess } = useActionModal();
   const { showToast } = useToast();
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const [admins, setAdmins] = useState([]);
   const [churches, setChurches] = useState([]);
   const [formData, setFormData] = useState({
@@ -424,22 +424,14 @@ export default function AdminManagement() {
   const searchQuery = usePageSearch();
 
   /* ── Auth ── */
-  useEffect(() => {
-    const token = Cookies.get('token');
-    if (!token) { router.push('/'); return; }
-    (async () => {
-      try {
-        const { data } = await api.get('/auth/me');
-        if (data?.token) Cookies.set('token', data.token, { expires: 7 });
-        if (data?.user) { Cookies.set('user', JSON.stringify(data.user), { expires: 7 }); setUser(data.user); }
-        else setUser({});
-      } catch { setUser({}); router.push('/'); }
-    })();
-    // Add minimum delay to ensure loading overlay is visible
-    setTimeout(() => {
-      setShowLoadingOverlay(false);
-    }, 500);
-  }, []);
+/* ── Auth ── */
+useEffect(() => {
+  const timer = setTimeout(() => {
+    setShowLoadingOverlay(false);
+  }, 500);
+
+  return () => clearTimeout(timer);
+}, []);
 
   const isAllowed = !!user && ['SUPER_ADMIN', 'SYSTEM_ADMIN'].includes(user.role);
 

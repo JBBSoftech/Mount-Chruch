@@ -1,5 +1,5 @@
 'use client';
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import api from '../../lib/api';
 import ExcelJS from 'exceljs';
 import { Buffer } from 'buffer';
@@ -15,28 +15,80 @@ import Cookies from 'js-cookie';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import { useActionModal } from '../../context/ActionModalContext';
 import { useToast } from '../../context/ToastContext';
-import ServiceLeaderEntries from './ServiceLeaderEntries'; 
-// ─── Image validation constants ───
+import ServiceLeaderEntries from './ServiceLeaderEntries';
+import { getMyChurch } from '../../lib/churchCache';
+
+// ─── Constants ────────────────────────────────────────────────────────────────
 const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/jpg'];
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
-const MAX_IMAGE_SIZE_LABEL = '5MB';
+const IMAGE_ONLY_ENDPOINTS = ['marriage', 'funeral', 'baptism'];
+const PREFIXES = ['Mr', 'Mrs', 'Ms'];
+const ATTENDANCE_FIELDS = ['totalMale', 'totalFemale', 'totalChildren', 'total', 'nonBelievers'];
+const RADIO_CLASS = 'fasting-role-radio focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0';
+const OFFERING_TYPES = ['Tithe Offering', 'Missionary Offering', 'Building Fund Offering', 'Old Age Home offering', 'Village Ministry Offering', 'Thanksgiving Offering', '1st Service Offering', 'IInd Service Offering', 'Promise Service Offering', 'Family Prayer Offering', 'Special Meetings Offering', 'Special Missionary Offering', 'Box Offering'];
+const CHURCH_PLACE_FIELD = { marriage: 'marriagePlace', baptism: 'churchPlace', 'baby-dedication': 'churchPlace', funeral: 'churchPlace' };
+const MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+const MONTH_ABBR = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
+const NAME_FIELDS = new Set([
+  'name', 'babyName', 'fatherName', 'motherName', 'groomName', 'groomFatherName',
+  'groomWitnessName', 'brideName', 'brideFatherName', 'brideWitnessName', 'witness',
+  'believerName', 'patientName', 'memberName', 'prayerLead',
+  'whoWent', 'givenBy', 'whoConducuted', 'headName', 'familyHead',
+  'childName', 'spouseName', 'firstName', 'lastName',
+]);
+const LETTER_ONLY_FIELDS = new Set([
+  'name', 'babyName', 'fatherName', 'motherName', 'groomName', 'groomFatherName',
+  'groomWitnessName', 'brideName', 'brideFatherName', 'brideWitnessName', 'witness',
+  'believerName', 'patientName', 'memberName', 'PrayerLeadby', 'prayerLead', 'whoWent',
+  'givenBy', 'whoConducuted', 'headName', 'familyHead', 'childName',
+  'spouseName', 'firstName', 'lastName']);
+
+const PLACE_FIELDS = new Set(['village', 'area', 'whichArea', 'churchPlace', 'marriagePlace', 'event']);
+
+const NUMBER_ONLY_FIELDS = new Set(['phone', 'groomPhone', 'bridePhone', 'pincode', 'amount', 'yearsOfMinistry', 'aadharNumber']);
+
+// ─── Shared styles ────────────────────────────────────────────────────────────
+const S = {
+  err: { color: '#DC2626', fontSize: '12px', margin: '4px 0 0 0' },
+  card: { border: '1px solid #e2e8f0', borderRadius: 8, padding: 12, backgroundColor: '#f8fafc' },
+  input8: { width: '100%', padding: 8, border: '1px solid #ccc', borderRadius: 4 },
+  listBtn: { minWidth: '40px', padding: '6px 15px' },
+  roleBtn: { minWidth: '20px', padding: '6px 10px' },
+  smallLabel: { fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '4px', display: 'block' },
+  filterLabel: { fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' },
+  filterInput: { padding: '10px 12px 10px 40px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none' },
+  filterSelect: { padding: '10px 16px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none', height: 40 },
+  filterIcon: { position: 'absolute', left: 14, color: '#64748B', fontSize: 15 },
+  chip: { background: '#F1F5F9', border: '1px solid #E2E8F0', color: '#334155', padding: '4px 10px', borderRadius: 6, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 },
+  viewLabel: { fontWeight: '500', color: '#6b7280', fontSize: '13px', width: '160px', flexShrink: 0 },
+  viewValue: { margin: 0, marginLeft: '10px', color: '#000000', fontSize: '13px', fontWeight: '400', textAlign: 'left' },
+};
+
+// ─── Pure helpers ─────────────────────────────────────────────────────────────
 function getPageNumbers(totalPages, currentPage) {
   if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
   if (currentPage <= 4) return [1, 2, 3, 4, 5, '...', totalPages];
-  if (currentPage >= totalPages - 3) {
-    return [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
-  }
+  if (currentPage >= totalPages - 3) return [1, '...', totalPages - 4, totalPages - 3, totalPages - 2, totalPages - 1, totalPages];
   return [1, '...', currentPage - 1, currentPage, currentPage + 1, '...', totalPages];
 }
 
-// To capitalize the first character of each word
+const toTitleCase = (v) => v.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
+const isNameField = (n) => NAME_FIELDS.has(n);
+const restrictSpecialChars = (v) => (v == null ? '' : String(v).replace(/[^a-zA-Z0-9\s.,'-]/g, ''));
+const restrictPlaceChars = (v) => (v == null ? '' : String(v).replace(/[^\p{L}\p{M}\p{N}\s.,'-]/gu, ''));
+const restrictToLettersOnly = (v) => (v == null ? '' : String(v).replace(/[^\p{L}\p{M}\s.'-]/gu, ''));
+const restrictToNumbersOnly = (v) => (v == null ? '' : String(v).replace(/[^0-9]/g, ''));
+const withPrefix = (prefix, name) => (prefix ? `${prefix} ${name}` : name);
+const joinTrim = (list) => list.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
+const has = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+const toInt = (v) => {
+  if (v === '' || v === null || v === undefined) return 0;
+  const n = Number.parseInt(String(v), 10);
+  return Number.isFinite(n) ? n : 0;
+};
 
-const toTitleCase = (value) =>
-  value
-    .toLowerCase()
-    .replace(/\b\w/g, (char) => char.toUpperCase());
-
+const to12h = (hour, minute) => `${String(hour % 12 || 12).padStart(2, '0')}:${minute} ${hour >= 12 ? 'PM' : 'AM'}`;
 
 function formatTableDate(value) {
   if (!value) return '—';
@@ -47,46 +99,398 @@ function formatTableDate(value) {
 
 function formatViewValue(value) {
   if (value === null || value === undefined || value === '') return '—';
-  if (typeof value !== 'string') return value;
-  return capitalizeWords(value);
+  return typeof value === 'string' ? capitalizeWords(value) : value;
 }
 
 function formatTableTime(value) {
   if (!value) return '—';
-
   if (typeof value === 'string') {
-    const match = value.match(/T(\d{2}):(\d{2})(:\d{2})?/);
-    if (match) {
-      const hour = parseInt(match[1], 10);
-      const minute = match[2];
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const hour12 = hour % 12 || 12;
-      return `${String(hour12).padStart(2, '0')}:${minute} ${ampm}`;
-    }
-
+    const iso = value.match(/T(\d{2}):(\d{2})(:\d{2})?/);
+    if (iso) return to12h(parseInt(iso[1], 10), iso[2]);
     if (/^\d{2}:\d{2}(:\d{2})?$/.test(value)) {
-      const parts = value.split(':');
-      const hour = parseInt(parts[0], 10);
-      const minute = parts[1];
-      const ampm = hour >= 12 ? 'PM' : 'AM';
-      const hour12 = hour % 12 || 12;
-      return `${String(hour12).padStart(2, '0')}:${minute} ${ampm}`;
+      const [h, m] = value.split(':');
+      return to12h(parseInt(h, 10), m);
     }
   }
-
   const d = new Date(value);
-  if (!Number.isNaN(d.getTime())) {
-    const hour = d.getHours();
-    const minute = String(d.getMinutes()).padStart(2, '0');
-    const ampm = hour >= 12 ? 'PM' : 'AM';
-    const hour12 = hour % 12 || 12;
-    return `${String(hour12).padStart(2, '0')}:${minute} ${ampm}`;
-  }
-
+  if (!Number.isNaN(d.getTime())) return to12h(d.getHours(), String(d.getMinutes()).padStart(2, '0'));
   return String(value);
 }
 
-// Generic service list + form page
+// Parses JSON arrays, JSON-less comma strings or arrays into a raw array (or non-array passthrough)
+const parseList = (value) => {
+  if (typeof value !== 'string') return value;
+  try {
+    const parsed = JSON.parse(value);
+    return Array.isArray(parsed) ? parsed : value.split(',');
+  } catch {
+    return value.split(',');
+  }
+};
+
+const emptyRole = () => ({ name: '', isMember: null, memberId: null, prefix: '' });
+
+// Used for leadBy / PrayerLeadby / vision-fasting song, worship, prayer
+const normalizeRoleList = (value) => {
+  if (!value) return [emptyRole()];
+  const entries = parseList(value);
+  if (!Array.isArray(entries)) return [emptyRole()];
+  const result = entries.map((item) =>
+    typeof item === 'string'
+      ? { ...emptyRole(), name: item.trim() }
+      : { name: item?.name || '', isMember: item?.isMember === true, memberId: item?.memberId || null, prefix: item?.prefix || '' }
+  );
+  return result.length ? result : [emptyRole()];
+};
+
+// Used for song, worship, songAndWorship
+const normalizeNameList = (value) => {
+  if (!value) return [''];
+  const entries = parseList(value);
+  if (!Array.isArray(entries)) return [''];
+  const names = entries
+    .map((i) => (typeof i === 'string' ? i.trim() : String(i?.name ?? '').trim()))
+    .filter(Boolean);
+  return names.length ? names : [''];
+};
+
+const normalizePointsList = (value) => {
+  if (value === null || value === undefined || value === '') return [''];
+  const entries = parseList(value);
+  if (!Array.isArray(entries)) return [''];
+  return entries.map((i) => (typeof i === 'string' ? i : String(i?.name ?? '')));
+};
+
+// Used for assignee and action
+const normalizeCommaList = (value) => {
+  if (Array.isArray(value)) return value;
+  if (typeof value === 'string') {
+    const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
+    return parts.length ? parts : [''];
+  }
+  return [''];
+};
+
+const extractNamePrefix = (name) => {
+  const match = /^((Mr|Mrs|Ms))\.?\s+(.+)$/i.exec(String(name || ''));
+  return { prefix: match ? match[1] : '', name: match ? match[3] : String(name || '') };
+};
+
+const resolveFileUrl = (fileUrl) => {
+  if (typeof fileUrl !== 'string' || !fileUrl.trim()) return '';
+  const url = fileUrl.trim();
+  if (/^(?:data:|blob:|https?:|\/\/)/i.test(url)) return url;
+  const browserOrigin = typeof window === 'undefined' ? 'http://localhost' : window.location.origin;
+  const apiOrigin = new URL(api.defaults.baseURL || browserOrigin, browserOrigin).origin;
+  return new URL(url, `${apiOrigin}/`).toString();
+};
+
+// Fetch as data URL (S3 URLs go through the backend proxy to avoid CORS)
+const fetchAsDataUrl = async (url) => {
+  if (!url) return '';
+  if (String(url).startsWith('data:')) return url;
+  if (String(url).includes('s3') || String(url).includes('amazonaws')) {
+    const proxyResp = await api.get('/upload/image-base64', { params: { url } });
+    return proxyResp.data.base64;
+  }
+  const response = await fetch(resolveFileUrl(url));
+  if (!response.ok) throw new Error(`Failed to fetch: ${response.status}`);
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read file'));
+    reader.onload = () => resolve(reader.result);
+    reader.readAsDataURL(blob);
+  });
+};
+
+const addDataImage = (doc, dataUrl, x, y, w, h) =>
+  doc.addImage(dataUrl, String(dataUrl).startsWith('data:image/png') ? 'PNG' : 'JPEG', x, y, w, h);
+
+const monthKeyForRecord = (rec) => {
+  if (rec?.month) return rec.month;
+  if (rec?.date) {
+    const d = new Date(rec.date);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+  return '';
+};
+
+const sortRecordsNewestFirst = (arr) => {
+  const toTime = (r) => {
+    const d = r?.date ?? r?.createdAt ?? r?.updatedAt;
+    const t = d ? new Date(d).getTime() : 0;
+    return Number.isFinite(t) ? t : 0;
+  };
+  return (Array.isArray(arr) ? [...arr] : []).sort((a, b) => toTime(b) - toTime(a));
+};
+
+// ─── Member suggestion hooks ──────────────────────────────────────────────────
+function useMemberSuggest() {
+  const [list, setList] = useState([]);
+  const [show, setShow] = useState(false);
+
+  const timerRef = useRef(null);
+  const requestIdRef = useRef(0);
+
+  const search = useCallback((query = '') => {
+    const q = String(query || '').trim();
+
+    const looksLikeId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
+    const minLen = looksLikeId ? 1 : 2;
+
+    if (q.length < minLen) {
+      clearTimeout(timerRef.current);
+      requestIdRef.current += 1;
+      setList([]);
+      setShow(false);
+      return;
+    }
+
+    clearTimeout(timerRef.current);
+
+    const requestId = ++requestIdRef.current;
+
+    timerRef.current = setTimeout(async () => {
+      try {
+        const response = await api.get('/members/search', {
+          params: { q, take: 15 },
+        });
+
+        // Ignore results from an older search.
+        if (requestId !== requestIdRef.current) return;
+
+        const results = Array.isArray(response.data) ? response.data : [];
+        setList(results);
+        setShow(results.length > 0);
+      } catch (error) {
+        if (requestId !== requestIdRef.current) return;
+
+        console.error(
+          'Member autocomplete API error:',
+          error.response?.data || error.message
+        );
+
+        setList([]);
+        setShow(false);
+      }
+    }, 300);
+  }, []);
+
+  const clear = useCallback(() => {
+    clearTimeout(timerRef.current);
+    requestIdRef.current += 1;
+    setList([]);
+    setShow(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      clearTimeout(timerRef.current);
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  return {
+    list,
+    show,
+    setShow,
+    search,
+    clear,
+    visible: show && list.length > 0,
+  };
+}
+
+// Debounced member search driven by an input value
+function useAutoSuggest(m, query, enabled, fixedMinLen) {
+  const { search, clear } = m;
+  useEffect(() => {
+    if (!enabled) { clear(); return undefined; }
+    const q = String(query || '').trim();
+    const looksLikeId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
+    const minLen = fixedMinLen ?? (looksLikeId ? 1 : 2);
+    if (q.length < minLen) { clear(); return undefined; }
+    const handle = setTimeout(() => search(q), 250);
+    return () => clearTimeout(handle);
+  }, [query, enabled, fixedMinLen, search, clear]);
+}
+
+// ─── Small presentational components ──────────────────────────────────────────
+const ErrorText = ({ msg }) => (msg ? <p style={S.err}>{msg}</p> : null);
+
+const Icon = ({ name, alt, style }) => <img src={`/images/${name}.png`} alt={alt} style={style} />;
+
+const PrefixSelect = ({ value, onChange, style, emptyLabel = 'Select' }) => (
+  <select value={value || ''} onChange={(e) => onChange(e.target.value)} style={style}>
+    <option value="">{emptyLabel}</option>
+    {PREFIXES.map((p) => <option key={p} value={p}>{p}</option>)}
+  </select>
+);
+
+const MemberRadios = ({ name, isMember, onChange, gap = 50, labelGap = 5, className, style }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap, whiteSpace: 'nowrap', flexShrink: 0, ...style }}>
+    {[['Member', true], ['Not Member', false]].map(([label, val]) => (
+      <label key={label} style={{ display: 'flex', alignItems: 'center', gap: labelGap }}>
+        <input type="radio" className={className} name={name} checked={isMember === val} onChange={() => onChange(val)} />
+        {label}
+      </label>
+    ))}
+  </div>
+);
+
+// Dropdown used by role / baptism / funeral / marriage name inputs
+const SuggestionList = ({ items, onPick, capitalize }) => (
+  <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 1000, background: '#fff', border: '1px solid #ddd', borderRadius: 4, maxHeight: 180, overflowY: 'auto' }}>
+    {items.map((m) => (
+      <div key={m.id} onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(m)} style={{ padding: '12px 16px', cursor: 'pointer', borderBottom: '1px solid #e5e7eb' }}>
+        <div style={{ fontWeight: 700, textTransform: capitalize ? 'capitalize' : undefined }}>{m.name}</div>
+        <div style={{ fontSize: 13, color: '#64748b', marginTop: capitalize ? 3 : 0 }}>{m.memberId}</div>
+      </div>
+    ))}
+  </div>
+);
+
+// Dropdown used by offerings and father/mother
+const AutocompleteDropdown = ({ suggestions, onSelect }) => (
+  <div style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 1000, background: 'white', border: '1px solid #e2e8f0', borderRadius: 8, marginTop: 6, maxHeight: 240, overflow: 'auto', boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)' }}>
+    {suggestions.map((m) => (
+      <div
+        key={m.id}
+        onMouseDown={(e) => { e.preventDefault(); onSelect(m); }}
+        style={{ padding: '12px 14px', cursor: 'pointer', borderBottom: '1px solid #f1f5f9', backgroundColor: 'white' }}
+        onMouseOver={(e) => { e.currentTarget.style.backgroundColor = '#f8fafc'; }}
+        onMouseOut={(e) => { e.currentTarget.style.backgroundColor = 'white'; }}
+      >
+        <div style={{ fontWeight: 600, color: '#1e293b' }}>{m.name}</div>
+        <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{m.memberId}</div>
+      </div>
+    ))}
+  </div>
+);
+
+// Card: [Member | Not Member] + [prefix select][name input + dropdown] (+ footer)
+function MemberNameCard({
+  radioProps, prefixValue, onPrefixChange, prefixWidth = 100,
+  nameValue, onNameChange, onNameFocus, placeholder,
+  inputStyle = S.input8, cardStyle, wrapStyle = { flex: 1, position: 'relative' }, dropdown, footer,
+}) {
+  return (
+    <div style={cardStyle}>
+      <MemberRadios {...radioProps} />
+      <div style={{ display: 'flex', gap: 8 }}>
+        <PrefixSelect value={prefixValue} onChange={onPrefixChange} style={{ width: prefixWidth, padding: 8, border: '1px solid #ccc', borderRadius: 4 }} />
+        <div style={wrapStyle}>
+          <input type="text" value={nameValue || ''} placeholder={placeholder} onChange={(e) => onNameChange(e.target.value)} onFocus={onNameFocus} style={inputStyle} />
+          {dropdown}
+        </div>
+      </div>
+      {footer}
+    </div>
+  );
+}
+
+// Repeating list of { name, isMember, memberId, prefix } (leadBy, PrayerLeadby, fasting song/worship/prayer)
+function RoleListField({ field, items, onChange, suggest, active, setActive, fasting }) {
+  const update = (idx, patch) => onChange(items.map((it, i) => (i === idx ? { ...it, ...patch } : it)));
+  return (
+    <div style={{ display: 'grid', gap: 12 }}>
+      {items.map((v, idx) => {
+        const key = `${field.name}_${idx}`;
+        const search = (q) => { setActive(key); suggest.search(q); };
+        return (
+          <MemberNameCard
+            key={idx}
+            cardStyle={S.card}
+            radioProps={{
+              name: `${field.name}_member_${idx}`,
+              isMember: v.isMember,
+              className: RADIO_CLASS,
+              labelGap: fasting ? 5 : 4,
+              style: { paddingBottom: 10 },
+              onChange: (isMember) => {
+                update(idx, isMember ? { isMember: true } : { isMember: false, memberId: null });
+                if (!isMember) suggest.setShow(false);
+              },
+            }}
+            prefixValue={v.prefix}
+            onPrefixChange={(prefix) => update(idx, { prefix })}
+            nameValue={v.name}
+            placeholder={`Enter ${field.label.toLowerCase()} name`}
+            onNameChange={(val) => {
+              update(idx, { name: val, memberId: null });
+              if (v.isMember && val.trim()) search(val);
+              else suggest.setShow(false);
+            }}
+            onNameFocus={() => { if (v.isMember && v.name) search(v.name); }}
+            dropdown={suggest.show && active === key && v.isMember && suggest.list.length > 0 && (
+              <SuggestionList
+                items={suggest.list}
+                capitalize={!fasting}
+                onPick={(m) => {
+                  update(idx, { name: m.name, isMember: true, memberId: m.id });
+                  suggest.setShow(false);
+                  setActive(null);
+                }}
+              />
+            )}
+            footer={(
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: fasting ? 0 : 10 }}>
+                <button type="button" className="btn btn-outline btn-sm" title="Add" style={S.roleBtn}
+                  onClick={() => onChange([...items, { name: '', isMember: true, memberId: null, prefix: '' }])}>+</button>
+                {items.length > 1 && (
+                  <button type="button" className="btn btn-outline btn-sm" title="Remove" style={S.roleBtn}
+                    onClick={() => { onChange(items.filter((_, i) => i !== idx)); suggest.setShow(false); setActive(null); }}>−</button>
+                )}
+              </div>
+            )}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// Repeating list of plain strings with + / − buttons
+function MultiInput({ values, onChange, placeholder, textarea, rows = 3, transform, addTitle, removeTitle, removeLabel = '−', onAdd, onRemove }) {
+  const Tag = textarea ? 'textarea' : 'input';
+  return (
+    <div style={{ display: 'grid', gap: 8 }}>
+      {values.map((v, idx) => (
+        <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <Tag
+            {...(textarea ? { rows } : { type: 'text' })}
+            value={v || ''}
+            placeholder={placeholder}
+            style={{ flex: 1 }}
+            onChange={(e) => {
+              const next = values.slice();
+              next[idx] = transform ? transform(e.target.value) : e.target.value;
+              onChange(next);
+            }}
+          />
+          <button type="button" className="btn btn-outline btn-sm" title={addTitle} style={S.listBtn}
+            onClick={() => (onAdd ? onAdd() : onChange([...values, '']))}>+</button>
+          {values.length > 1 && (
+            <button type="button" className="btn btn-outline btn-sm" title={removeTitle} style={S.listBtn}
+              onClick={() => (onRemove ? onRemove(idx) : onChange(values.filter((_, i) => i !== idx)))}>{removeLabel}</button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const FilterField = ({ label, icon, span = 1, children }) => (
+  <div style={{ display: 'flex', flexDirection: 'column', gap: 6, gridColumn: `span ${span}` }}>
+    <label style={S.filterLabel}>{label}</label>
+    <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
+      {icon}
+      {children}
+    </div>
+  </div>
+);
+
+// ─── Main component ───────────────────────────────────────────────────────────
 export default function ServicePage({
   title,
   endpoint,
@@ -108,25 +512,14 @@ export default function ServicePage({
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState(null);
 
-  // ── Member autocomplete state ─────────────────────────────────────────────────
-  const [memberSuggestions, setMemberSuggestions] = useState([]);
-  const [showMemberSuggestions, setShowMemberSuggestions] = useState(false);
-
-  // ── Marriage groom/bride autocomplete state ───────────────────────────────────
-  const [groomMemberSuggestions, setGroomMemberSuggestions] = useState([]);
-  const [showGroomMemberSuggestions, setShowGroomMemberSuggestions] = useState(false);
-  const [brideMemberSuggestions, setBrideMemberSuggestions] = useState([]);
-  const [showBrideMemberSuggestions, setShowBrideMemberSuggestions] = useState(false);
-
-  // ── Lead by member autocomplete state ───────────────────────────────────────
-  const [leadByMemberSuggestions, setLeadByMemberSuggestions] = useState([]);
-  const [showLeadByMemberSuggestions, setShowLeadByMemberSuggestions] = useState(false);
-  const [activeLeadByIndex, setActiveLeadByIndex] = useState(null);
-
-  // 40 Days Fasting Prayer autocomplete state
-const [fastingMemberSuggestions, setFastingMemberSuggestions] = useState([]);
-const [showFastingMemberSuggestions, setShowFastingMemberSuggestions] = useState(false);
-const [activeFastingTarget, setActiveFastingTarget] = useState(null);
+  // Member autocomplete (one hook instance per input group)
+  const member = useMemberSuggest();   // offerings / baptism / funeral
+  const groom = useMemberSuggest();
+  const bride = useMemberSuggest();
+  const father = useMemberSuggest();
+  const mother = useMemberSuggest();
+  const roleSuggest = useMemberSuggest(); // leadBy / PrayerLeadby / fasting roles
+  const [activeRole, setActiveRole] = useState(null);
 
   const [showViewModal, setShowViewModal] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState(null);
@@ -135,7 +528,7 @@ const [activeFastingTarget, setActiveFastingTarget] = useState(null);
   const [baptismMonth, setBaptismMonth] = useState('');
   const [showBibleFetcher, setShowBibleFetcher] = useState(false);
   const [bibleFieldTarget, setBibleFieldTarget] = useState('');
- const [uploadingFields, setUploadingFields] = useState({}); 
+  const [uploadingFields, setUploadingFields] = useState({});
   const [fileErrors, setFileErrors] = useState({});
   const [searchQuery, setSearchQuery] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -146,9 +539,12 @@ const [activeFastingTarget, setActiveFastingTarget] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [churchName, setChurchName] = useState('');
 
-  // Conditional styles based on user role
   const tableStyles = user?.role === 'ADMIN' ? adminStyles : dataStyles;
 
+  const fieldNames = fields.filter((f) => f.type !== 'section').map((f) => f.name);
+  const hasField = (name) => fieldNames.includes(name);
+
+  // ── Initial effects ─────────────────────────────────────────────────────────
   useEffect(() => {
     try {
       const raw = Cookies.get('user');
@@ -158,209 +554,50 @@ const [activeFastingTarget, setActiveFastingTarget] = useState(null);
     }
   }, []);
 
-  // Fetch church name for auto-populating church place field
+useEffect(() => {
+  getMyChurch()
+    .then((c) => setChurchName(c?.name || ''))
+    .catch((err) => console.error('Church name fetch failed:', err.message));
+}, []);
+
+  useEffect(() => { fetchRecords(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { setCurrentPage(1); }, [endpoint, selectedMonth, baptismRange, baptismMonth, searchQuery, rowsPerPage]);
+
   useEffect(() => {
-    const fetchChurchName = async () => {
-      try {
-        const { data } = await api.get('/churches/my-church');
-        setChurchName(data?.name || '');
-      } catch (err) {
-        console.error('Church name fetch failed:', err.message);
-      }
+    const handleSearch = (e) => { if (typeof e?.detail?.value === 'string') setSearchQuery(e.detail.value); };
+    const handleToggle = (e) => { if (typeof e?.detail?.open === 'boolean') setShowFilters(e.detail.open); };
+    const handleHeaderFilterClick = () => setShowFilterModal((p) => !p);
+    window.addEventListener('serviceSearchQueryChange', handleSearch);
+    window.addEventListener('serviceToggleFilters', handleToggle);
+    window.addEventListener('triggerHeaderFilterClick', handleHeaderFilterClick);
+    return () => {
+      window.removeEventListener('serviceSearchQueryChange', handleSearch);
+      window.removeEventListener('serviceToggleFilters', handleToggle);
+      window.removeEventListener('triggerHeaderFilterClick', handleHeaderFilterClick);
     };
-    fetchChurchName();
   }, []);
 
-  const fieldNames = fields.filter((f) => f.type !== 'section').map((f) => f.name);
-  const hasField = (name) => fieldNames.includes(name);
+  useEffect(() => { if (showFilterModal) setTempFilters(activeFilters || {}); }, [showFilterModal, activeFilters]);
 
-  // ── Normalizers ──────────────────────────────────────────────────────────────
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('servicePageHeaderSync', { detail: { searchQuery, showFilters } }));
+    window.dispatchEvent(new CustomEvent('pageHeaderSearchSync', { detail: { searchQuery } }));
+  }, [searchQuery, showFilters]);
 
 
-const normalizeLeadByList = (value) => {
-  const emptyEntry = {
-    name: '',
-    isMember: false,
-    memberId: null,
-    prefix: '',
+
+  // ── Totals ──────────────────────────────────────────────────────────────────
+  const computeSum = (draft, totalKey, parts) => {
+    if (!hasField(totalKey) || !parts.some((p) => hasField(p))) return draft;
+    return { ...draft, [totalKey]: parts.reduce((sum, p) => sum + (hasField(p) ? toInt(draft[p]) : 0), 0) };
   };
+  const computeTotal = (d) => computeSum(d, 'total', ['totalMale', 'totalFemale', 'totalChildren']);
+  const computeMinistersTotal = (d) => computeSum(d, 'ministerTotal', ['ministerMale', 'ministerFemale', 'ministerChildren']);
 
-  if (!value) return [{ ...emptyEntry }];
-
-  let entries = value;
-
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-      entries = Array.isArray(parsed) ? parsed : value.split(',');
-    } catch {
-      entries = value.split(',');
-    }
-  }
-
-  if (!Array.isArray(entries)) {
-    return [{ ...emptyEntry }];
-  }
-
-  const result = entries.map((item) => {
-    if (typeof item === 'string') {
-      return {
-        ...emptyEntry,
-        name: item.trim(),
-      };
-    }
-
-    return {
-      name: item?.name || '',
-      isMember: item?.isMember === true,
-      memberId: item?.memberId || null,
-      prefix: item?.prefix || '',
-    };
-  });
-
-  return result.length ? result : [{ ...emptyEntry }];
-};
-
-
-// Normalize Song, Worship and Song & Worship values
-const normalizeNameList = (value) => {
-  if (!value) return [''];
-
-  let entries = value;
-
-  // Handle old JSON-formatted records
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-
-      if (Array.isArray(parsed)) {
-        entries = parsed;
-      } else {
-        entries = value.split(',');
-      }
-    } catch {
-      // Handle new comma-separated text
-      entries = value.split(',');
-    }
-  }
-
-  if (!Array.isArray(entries)) return [''];
-
-  const names = entries
-    .map((item) => {
-      if (typeof item === 'string') return item.trim();
-
-      return String(item?.name ?? '').trim();
-    })
-    .filter(Boolean);
-
-  return names.length ? names : [''];
-};
-
-const normalizeSongList = (value) => normalizeNameList(value);
-
-const normalizeWorshipList = (value) => normalizeNameList(value);
-
-const normalizeSongAndWorshipList = (value) => normalizeNameList(value);
-
-    // Normalize Song, Worship and Prayer entries for 40 Days Fasting Prayer
-const normalizeFastingRoleList = (value) => {
-  const emptyEntry = {
-    name: '',
-    isMember: false,
-    memberId: null,
-    prefix: '',
-  };
-
-  if (!value) return [{ ...emptyEntry }];
-
-  let entries = value;
-
-  if (typeof value === 'string') {
-    try {
-      const parsed = JSON.parse(value);
-
-      entries = Array.isArray(parsed)
-        ? parsed
-        : value.split(',');
-    } catch {
-      entries = value.split(',');
-    }
-  }
-
-  if (!Array.isArray(entries)) {
-    return [{ ...emptyEntry }];
-  }
-
-  const result = entries
-    .map((item) => {
-      if (typeof item === 'string') {
-        return {
-          ...emptyEntry,
-          name: item.trim(),
-        };
-      }
-
-      return {
-        name: item?.name || '',
-        isMember: item?.isMember === true,
-        memberId: item?.memberId || null,
-        prefix: item?.prefix || '',
-      };
-    })
-    .filter((item) => item.name || item.isMember || item.memberId);
-
-  return result.length ? result : [{ ...emptyEntry }];
-};
-
-  const normalizeAssigneeList = (value) => {
-    if (Array.isArray(value)) return value;
-    if (typeof value === 'string') {
-      const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
-      return parts.length ? parts : [''];
-    }
-    return [''];
-  };
-
-  const normalizeActionList = (value) => {
-    if (Array.isArray(value)) return value;
-    if (typeof value === 'string') {
-      const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
-      return parts.length ? parts : [''];
-    }
-    return [''];
-  };
-
-  const normalizeAssigneeActionPairs = (value) => {
-    if (Array.isArray(value)) return value;
-    if (typeof value === 'string') {
-      try {
-        const parsed = JSON.parse(value);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (e) {
-        // If not valid JSON, try to parse as legacy format
-        const parts = value.split(',').map((s) => s.trim()).filter(Boolean);
-        if (parts.length > 0) {
-          return parts.map((p) => ({ assignee: p, action: '' }));
-        }
-      }
-    }
-    return [{ assignee: '', action: '' }];
-  };
-
-  // ── Helpers ───────────────────────────────────────────────────────────────────
-
-  const isAttendanceField = (fieldName) => {
-    return ['totalMale', 'totalFemale', 'totalChildren', 'total', 'nonBelievers'].includes(fieldName);
-  };
-
-  const getAttendanceFields = () => {
-    return fields.filter(field => isAttendanceField(field.name));
-  };
-
-  const hasAttendanceFields = () => {
-    return getAttendanceFields().length > 0;
-  };
+  // ── Form helpers ────────────────────────────────────────────────────────────
+  const isAttendanceField = (n) => ATTENDANCE_FIELDS.includes(n);
+  const attendanceFields = fields.filter((f) => isAttendanceField(f.name));
 
   const emptyForm = () => {
     const f = {};
@@ -371,136 +608,89 @@ const normalizeFastingRoleList = (value) => {
     return f;
   };
 
-  const monthKeyForRecord = (rec) => {
-    if (rec?.month) return rec.month;
-    if (rec?.date) {
-      const d = new Date(rec.date);
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      return `${d.getFullYear()}-${mm}`;
+  const clearError = (name) => { if (formErrors[name]) setFormErrors({ ...formErrors, [name]: '' }); };
+
+const set = (name, value) =>
+  setForm((p) => {
+    let processed = value;
+    if (!Array.isArray(value)) {
+      if (NUMBER_ONLY_FIELDS.has(name)) processed = restrictToNumbersOnly(value);
+      else if (LETTER_ONLY_FIELDS.has(name)) processed = restrictToLettersOnly(value);
+      else if (PLACE_FIELDS.has(name)) processed = restrictPlaceChars(value);
+      else if (isNameField(name)) processed = restrictSpecialChars(value);
     }
-    return '';
-  };
+    const next = { ...p, [name]: processed };
+    if (['totalMale', 'totalFemale', 'totalChildren'].includes(name)) return computeTotal(next);
+    if (['ministerMale', 'ministerFemale', 'ministerChildren'].includes(name)) return computeMinistersTotal(next);
+    return next;
+  });
 
-  // ── Filtered display records ──────────────────────────────────────────────────
-
+  // ── Filtering ───────────────────────────────────────────────────────────────
   const displayedRecords = (() => {
-    if (endpoint === 'offerings' && selectedMonth) {
-      return records.filter((r) => monthKeyForRecord(r) === selectedMonth);
-    }
-    if (endpoint === 'baptism' && baptismRange === 'month') {
-      if (!baptismMonth) return records;
-      return records.filter((r) => monthKeyForRecord(r) === baptismMonth);
-    }
+    if (endpoint === 'offerings' && selectedMonth) return records.filter((r) => monthKeyForRecord(r) === selectedMonth);
+    if (endpoint === 'baptism' && baptismRange === 'month' && baptismMonth) return records.filter((r) => monthKeyForRecord(r) === baptismMonth);
     return records;
   })();
 
-  const normalizedSearchQuery = String(searchQuery || '').trim().toLowerCase();
+  const matchesFilters = (rec) => {
+    for (const [key, fv] of Object.entries(activeFilters)) {
+      if (fv === '' || fv === null || fv === undefined) continue;
+
+      if (key === 'startDate' || key === 'endDate') {
+        const rd = rec.date || rec.dateOfDeath || rec.dob || rec.createdAt;
+        if (!rd) return false;
+        const d = rd.split('T')[0];
+        if (key === 'startDate' ? d < fv : d > fv) return false;
+        continue;
+      }
+
+      if (endpoint === 'offerings' && (key === 'minAmount' || key === 'maxAmount')) {
+        const amt = Number(rec.amount || rec.totalAmount || 0);
+        if (key === 'minAmount' ? amt < Number(fv) : amt > Number(fv)) return false;
+        continue;
+      }
+
+      if (key === 'month') {
+        const lower = String(fv).toLowerCase();
+        let monthNum = null;
+        if (MONTH_NAMES.includes(lower)) monthNum = String(MONTH_NAMES.indexOf(lower) + 1).padStart(2, '0');
+        else if (MONTH_ABBR.includes(lower)) monthNum = String(MONTH_ABBR.indexOf(lower) + 1).padStart(2, '0');
+        else if (!isNaN(Number(fv))) monthNum = String(Number(fv)).padStart(2, '0');
+        if (monthNum) return !!rec[key] && String(rec[key]).includes(monthNum);
+      }
+
+      const recVal = rec[key];
+      if (recVal === undefined || recVal === null) return false;
+      if (typeof recVal === 'boolean') {
+        if (recVal !== (fv === 'true' || fv === true)) return false;
+        continue;
+      }
+      if (typeof recVal === 'number' || !isNaN(Number(recVal))) {
+        if (Number(recVal) !== Number(fv)) return false;
+        continue;
+      }
+      if (!String(recVal).toLowerCase().includes(String(fv).toLowerCase())) return false;
+    }
+    return true;
+  };
+
+  const normalizedSearch = String(searchQuery || '').trim().toLowerCase();
   const visibleRecords = (() => {
     let result = displayedRecords;
-
-    if (normalizedSearchQuery) {
-      result = result.filter((rec) => {
-        for (const [k, v] of Object.entries(rec || {})) {
-          if (k === 'photo') continue;
-          if (v === null || v === undefined) continue;
-          if (typeof v === 'object') continue;
-          if (String(v).toLowerCase().includes(normalizedSearchQuery)) return true;
-        }
-        return false;
-      });
+    if (normalizedSearch) {
+      result = result.filter((rec) =>
+        Object.entries(rec || {}).some(([k, v]) =>
+          k !== 'photo' && v !== null && v !== undefined && typeof v !== 'object' && String(v).toLowerCase().includes(normalizedSearch)
+        )
+      );
     }
-
-    if (activeFilters && Object.keys(activeFilters).length > 0) {
-      result = result.filter((rec) => {
-        for (const [key, filterVal] of Object.entries(activeFilters)) {
-          if (filterVal === '' || filterVal === null || filterVal === undefined) continue;
-
-          if (key === 'startDate') {
-            const recDate = rec.date || rec.dateOfDeath || rec.dob || rec.createdAt;
-            if (!recDate) return false;
-            const dStr = recDate.split('T')[0];
-            if (dStr < filterVal) return false;
-            continue;
-          }
-
-          if (key === 'endDate') {
-            const recDate = rec.date || rec.dateOfDeath || rec.dob || rec.createdAt;
-            if (!recDate) return false;
-            const dStr = recDate.split('T')[0];
-            if (dStr > filterVal) return false;
-            continue;
-          }
-
-          // Amount range filtering for offerings
-          if (key === 'minAmount' && endpoint === 'offerings') {
-            const recAmount = Number(rec.amount || rec.totalAmount || 0);
-            const minVal = Number(filterVal);
-            if (recAmount < minVal) return false;
-            continue;
-          }
-
-          if (key === 'maxAmount' && endpoint === 'offerings') {
-            const recAmount = Number(rec.amount || rec.totalAmount || 0);
-            const maxVal = Number(filterVal);
-            if (recAmount > maxVal) return false;
-            continue;
-          }
-
-          // Special handling for month field - convert month name to month number
-          if (key === 'month') {
-            const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
-            const monthAbbreviations = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-            const filterLower = String(filterVal).toLowerCase();
-
-            let monthNum = null;
-            const nameIndex = monthNames.indexOf(filterLower);
-            const abbrIndex = monthAbbreviations.indexOf(filterLower);
-
-            if (nameIndex !== -1) {
-              monthNum = String(nameIndex + 1).padStart(2, '0');
-            } else if (abbrIndex !== -1) {
-              monthNum = String(abbrIndex + 1).padStart(2, '0');
-            } else if (!isNaN(Number(filterVal))) {
-              monthNum = String(Number(filterVal)).padStart(2, '0');
-            }
-
-            if (monthNum) {
-              const recVal = rec[key];
-              if (!recVal) return false;
-              return String(recVal).includes(monthNum);
-            }
-          }
-
-          const recVal = rec[key];
-          if (recVal === undefined || recVal === null) return false;
-
-          if (typeof recVal === 'boolean') {
-            const boolFilter = filterVal === 'true' || filterVal === true;
-            if (recVal !== boolFilter) return false;
-            continue;
-          }
-
-          if (typeof recVal === 'number' || !isNaN(Number(recVal))) {
-            if (Number(recVal) !== Number(filterVal)) return false;
-            continue;
-          }
-
-          if (!String(recVal).toLowerCase().includes(String(filterVal).toLowerCase())) return false;
-        }
-        return true;
-      });
-    }
-
+    if (activeFilters && Object.keys(activeFilters).length > 0) result = result.filter(matchesFilters);
     return result;
   })();
 
   const handleApplyFilters = () => {
     const cleaned = {};
-    Object.entries(tempFilters).forEach(([k, v]) => {
-      if (v !== '' && v !== null && v !== undefined) {
-        cleaned[k] = v;
-      }
-    });
+    Object.entries(tempFilters).forEach(([k, v]) => { if (v !== '' && v !== null && v !== undefined) cleaned[k] = v; });
     setActiveFilters(cleaned);
     setShowFilterModal(false);
     setCurrentPage(1);
@@ -513,183 +703,24 @@ const normalizeFastingRoleList = (value) => {
     setCurrentPage(1);
   };
 
-  const offeringsMonthOptions = endpoint === 'offerings'
-    ? Array.from(new Set(records.map(monthKeyForRecord).filter(Boolean))).sort().reverse()
-    : [];
-
+  const monthOptions = (ep) => (endpoint === ep ? Array.from(new Set(records.map(monthKeyForRecord).filter(Boolean))).sort().reverse() : []);
+  const offeringsMonthOptions = monthOptions('offerings');
+  const baptismMonthOptions = monthOptions('baptism');
   const offeringsMonthTotal = endpoint === 'offerings'
     ? visibleRecords.reduce((sum, r) => sum + (Number(r.totalAmount ?? r.amount ?? 0) || 0), 0)
     : 0;
 
-  const baptismMonthOptions = endpoint === 'baptism'
-    ? Array.from(new Set(records.map(monthKeyForRecord).filter(Boolean))).sort().reverse()
-    : [];
-
-  // ── Data fetching ─────────────────────────────────────────────────────────────
-
-  useEffect(() => { fetchRecords(); }, []);
-
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [endpoint, selectedMonth, baptismRange, baptismMonth, searchQuery, rowsPerPage]);
-
-  useEffect(() => {
-    const handleSearch = (e) => {
-      const next = e?.detail?.value;
-      if (typeof next === 'string') setSearchQuery(next);
-    };
-    const handleToggle = (e) => {
-      const open = e?.detail?.open;
-      if (typeof open === 'boolean') setShowFilters(open);
-    };
-    const handleHeaderFilterClick = () => {
-      setShowFilterModal(prev => !prev);
-    };
-
-    window.addEventListener('serviceSearchQueryChange', handleSearch);
-    window.addEventListener('serviceToggleFilters', handleToggle);
-    window.addEventListener('triggerHeaderFilterClick', handleHeaderFilterClick);
-    return () => {
-      window.removeEventListener('serviceSearchQueryChange', handleSearch);
-      window.removeEventListener('serviceToggleFilters', handleToggle);
-      window.removeEventListener('triggerHeaderFilterClick', handleHeaderFilterClick);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (showFilterModal) {
-      setTempFilters(activeFilters || {});
-    }
-  }, [showFilterModal, activeFilters]);
-
-  useEffect(() => {
-    window.dispatchEvent(new CustomEvent('servicePageHeaderSync', { detail: { searchQuery, showFilters } }));
-    window.dispatchEvent(new CustomEvent('pageHeaderSearchSync', { detail: { searchQuery } }));
-  }, [searchQuery, showFilters]);
-
-  const fetchMemberSuggestions = useCallback(async ({ q = '', setter, showSetter }) => {
-    try {
-      const { data } = await api.get('/members/search', { params: { q, take: 15 } });
-      const list = Array.isArray(data) ? data : [];
-      setter(list);
-      showSetter(list.length > 0);
-    } catch {
-      setter([]);
-      showSetter(false);
-    }
-  }, []);
-
-  // ── Offerings member autocomplete ─────────────────────────────────────────────
-  useEffect(() => {
-    if (endpoint !== 'offerings') return;
-
-    const q = String(form.memberName || '').trim();
-    const looksLikeMemberId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
-    const minLen = looksLikeMemberId ? 1 : 2;
-
-    if (q.length < minLen) {
-      setMemberSuggestions([]);
-      setShowMemberSuggestions(false);
-      return;
-    }
-
-    const handle = setTimeout(async () => {
-      await fetchMemberSuggestions({ q, setter: setMemberSuggestions, showSetter: setShowMemberSuggestions });
-    }, 250);
-
-    return () => clearTimeout(handle);
-  }, [endpoint, form.memberName, fetchMemberSuggestions]);
-
-  // ── Marriage groom autocomplete ───────────────────────────────────────────────
-  useEffect(() => {
-    if (endpoint !== 'marriage') return;
-
-    const q = String(form.groomName || '').trim();
-    const looksLikeMemberId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
-    const minLen = looksLikeMemberId ? 1 : 2;
-
-    if (q.length < minLen) {
-      setGroomMemberSuggestions([]);
-      setShowGroomMemberSuggestions(false);
-      return;
-    }
-
-    const handle = setTimeout(async () => {
-      await fetchMemberSuggestions({ q, setter: setGroomMemberSuggestions, showSetter: setShowGroomMemberSuggestions });
-    }, 250);
-
-    return () => clearTimeout(handle);
-  }, [endpoint, form.groomName, fetchMemberSuggestions]);
-
-  // ── Marriage bride autocomplete ───────────────────────────────────────────────
-  useEffect(() => {
-    if (endpoint !== 'marriage') return;
-
-    const q = String(form.brideName || '').trim();
-    const looksLikeMemberId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
-    const minLen = looksLikeMemberId ? 1 : 2;
-
-    if (q.length < minLen) {
-      setBrideMemberSuggestions([]);
-      setShowBrideMemberSuggestions(false);
-      return;
-    }
-
-    const handle = setTimeout(async () => {
-      await fetchMemberSuggestions({ q, setter: setBrideMemberSuggestions, showSetter: setShowBrideMemberSuggestions });
-    }, 250);
-
-    return () => clearTimeout(handle);
-  }, [endpoint, form.brideName, fetchMemberSuggestions]);
-
-  // ── Lead by member autocomplete ───────────────────────────────────────────────
-  useEffect(() => {
-    if (!hasField('leadBy') || !form.isMember || activeLeadByIndex === null) return;
-
-    const leadByList = normalizeLeadByList(form.leadBy);
-    const currentEntry = leadByList[activeLeadByIndex] || '';
-    const q = String(currentEntry).trim();
-    const looksLikeMemberId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
-    const minLen = looksLikeMemberId ? 1 : 2;
-
-    if (q.length < minLen) {
-      setLeadByMemberSuggestions([]);
-      setShowLeadByMemberSuggestions(false);
-      return;
-    }
-
-    const handle = setTimeout(async () => {
-      await fetchMemberSuggestions({ q, setter: setLeadByMemberSuggestions, showSetter: setShowLeadByMemberSuggestions });
-    }, 250);
-
-    return () => clearTimeout(handle);
-  }, [hasField('leadBy'), form.isMember, form.leadBy, activeLeadByIndex, fetchMemberSuggestions]);
-
-  const sortRecordsNewestFirst = (arr) => {
-    const list = Array.isArray(arr) ? [...arr] : [];
-    const toTime = (r) => {
-      const d = r?.date ?? r?.createdAt ?? r?.updatedAt;
-      if (!d) return 0;
-      const t = new Date(d).getTime();
-      return Number.isFinite(t) ? t : 0;
-    };
-    list.sort((a, b) => toTime(b) - toTime(a));
-    return list;
-  };
-
+  // ── Data fetching ───────────────────────────────────────────────────────────
   const fetchRecords = async () => {
     setLoading(true);
     const timeoutId = setTimeout(() => {
       setLoading(false);
       setMsg({ type: 'danger', text: 'Request timeout. Please try again.' });
     }, 15000);
-
     try {
       const { data } = await api.get(`/services/${endpoint}`);
-      clearTimeout(timeoutId);
       setRecords(sortRecordsNewestFirst(data));
     } catch (error) {
-      clearTimeout(timeoutId);
       console.error('Records load failed:', error.message);
       setMsg({ type: 'danger', text: 'Failed to load records' });
     } finally {
@@ -698,64 +729,12 @@ const normalizeFastingRoleList = (value) => {
     }
   };
 
-  // ── Attendance total computation ──────────────────────────────────────────────
-
-  const computeTotal = (draft) => {
-    if (!hasField('total')) return draft;
-    const usesAttendanceBreakdown =
-      hasField('totalMale') || hasField('totalFemale') || hasField('totalChildren');
-    if (!usesAttendanceBreakdown) return draft;
-
-    const toInt = (v) => {
-      if (v === '' || v === null || v === undefined) return 0;
-      const n = Number.parseInt(String(v), 10);
-      return Number.isFinite(n) ? n : 0;
-    };
-
-    const male = hasField('totalMale') ? toInt(draft.totalMale) : 0;
-    const female = hasField('totalFemale') ? toInt(draft.totalFemale) : 0;
-    const children = hasField('totalChildren') ? toInt(draft.totalChildren) : 0;
-
-    return { ...draft, total: male + female + children };
-  };
-
-  // ── Ministers total computation ───────────────────────────────────────────────
-
-  const computeMinistersTotal = (draft) => {
-    if (!hasField('ministerTotal')) return draft;
-    const usesMinistersBreakdown =
-      hasField('ministerMale') || hasField('ministerFemale') || hasField('ministerChildren');
-    if (!usesMinistersBreakdown) return draft;
-
-    const toInt = (v) => {
-      if (v === '' || v === null || v === undefined) return 0;
-      const n = Number.parseInt(String(v), 10);
-      return Number.isFinite(n) ? n : 0;
-    };
-
-    const male = hasField('ministerMale') ? toInt(draft.ministerMale) : 0;
-    const female = hasField('ministerFemale') ? toInt(draft.ministerFemale) : 0;
-    const children = hasField('ministerChildren') ? toInt(draft.ministerChildren) : 0;
-
-    return { ...draft, ministerTotal: male + female + children };
-  };
-
-  // ── Form open / save / delete ─────────────────────────────────────────────────
-
+  // ── Open / save / delete ────────────────────────────────────────────────────
   const openNew = () => {
     const newForm = computeTotal(computeMinistersTotal(emptyForm()));
-    if (endpoint === 'marriage' && hasField('marriagePlace')) {
-      newForm.marriagePlace = churchName || '';
-    } else if (endpoint === 'baptism' && hasField('churchPlace')) {
-      newForm.churchPlace = churchName || '';
-    } else if (endpoint === 'baby-dedication' && hasField('churchPlace')) {
-      newForm.churchPlace = churchName || '';
-    } else if (endpoint === 'funeral' && hasField('churchPlace')) {
-      newForm.churchPlace = churchName || '';
-    }
-    if (endpoint === 'offerings') {
-      newForm.memberPrefix = '';
-    }
+    const placeField = CHURCH_PLACE_FIELD[endpoint];
+    if (placeField && hasField(placeField)) newForm[placeField] = churchName || '';
+    if (endpoint === 'offerings') newForm.memberPrefix = '';
     setForm(newForm);
     setFileErrors({});
     setFormErrors({});
@@ -770,113 +749,73 @@ const normalizeFastingRoleList = (value) => {
   }, [externalAddTrigger]);
 
   const openEdit = (rec) => {
-    let mappedRec = { ...rec };
-    if (endpoint === 'hospital-visiting') {
-      mappedRec = { ...rec, name: rec.patientName, hospital: rec.hospitalName };
+    const mapped = endpoint === 'hospital-visiting' ? { ...rec, name: rec.patientName, hospital: rec.hospitalName } : { ...rec };
+    const draft = computeTotal(computeMinistersTotal({ ...mapped, date: rec.date ? String(rec.date).slice(0, 10) : '' }));
+
+    if (endpoint === 'offerings' && rec.offeringType && !OFFERING_TYPES.includes(rec.offeringType)) {
+      draft.offeringType = 'Other';
+      draft.customOfferingType = rec.offeringType;
     }
 
-    const normalizedDate = rec.date
-  ? String(rec.date).slice(0, 10)
-  : '';
-
-const draft = computeTotal(
-  computeMinistersTotal({
-    ...mappedRec,
-    date: normalizedDate,
-  })
-);
-
-    // Handle custom offering type for offerings
-    if (endpoint === 'offerings' && rec.offeringType) {
-      const predefinedOptions = ['Tithe Offering', 'Missionary Offering', 'Building Fund Offering', 'Old Age Home offering', 'Village Ministry Offering', 'Thanksgiving Offering', '1st Service Offering', 'IInd Service Offering', 'Promise Service Offering', 'Family Prayer Offering', 'Special Meetings Offering', 'Special Missionary Offering', 'Box Offering'];
-      if (!predefinedOptions.includes(rec.offeringType)) {
-        draft.offeringType = 'Other';
-        draft.customOfferingType = rec.offeringType;
-      }
-    }
-
-    if (Object.prototype.hasOwnProperty.call(draft, 'leadBy')) {
-      draft.leadBy = normalizeLeadByList(draft.leadBy).map((item, idx) => {
-        const nameToExtract = typeof item === 'object' ? item.name : item;
-        const { prefix, name } = extractNamePrefix(nameToExtract);
-        if (idx === 0) {
-          if (!draft.leadByPrefix) draft.leadByPrefix = prefix;
-        } else if (prefix) {
-          draft[`leadByPrefix_${idx}`] = prefix;
-        }
-        if (draft[`leadByMemberId_${idx}`]) {
-          draft[`leadByMemberId_${idx}`] = draft[`leadByMemberId_${idx}`];
-        }
-        return typeof item === 'object' ? { ...item, name } : name;
+    // leadBy / PrayerLeadby: strip "Mr/Mrs/Ms" from names into prefix fields
+    ['leadBy', 'PrayerLeadby'].forEach((key) => {
+      if (!has(draft, key)) return;
+      draft[key] = normalizeRoleList(draft[key]).map((item, idx) => {
+        const { prefix, name } = extractNamePrefix(item.name);
+        if (idx === 0) { if (!draft[`${key}Prefix`]) draft[`${key}Prefix`] = prefix; }
+        else if (prefix) draft[`${key}Prefix_${idx}`] = prefix;
+        return { ...item, name };
       });
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'PrayerLeadby')) {
-      draft.PrayerLeadby = normalizeLeadByList(draft.PrayerLeadby).map((item, idx) => {
-        const nameToExtract = typeof item === 'object' ? item.name : item;
-        const { prefix, name } = extractNamePrefix(nameToExtract);
-        if (idx === 0) {
-          if (!draft.PrayerLeadbyPrefix) draft.PrayerLeadbyPrefix = prefix;
-        } else if (prefix) {
-          draft[`PrayerLeadbyPrefix_${idx}`] = prefix;
-        }
-        return typeof item === 'object' ? { ...item, name } : name;
-      });
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'whoConducuted')) {
-      const { prefix, name } = extractNamePrefix(draft.whoConducuted);
-      if (!draft.whoConducutedPrefix) draft.whoConducutedPrefix = prefix;
-      draft.whoConducuted = name;
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'givenBy')) {
-      const { prefix, name } = extractNamePrefix(draft.givenBy);
-      if (!draft.givenByPrefix) draft.givenByPrefix = prefix;
-      draft.givenBy = name;
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'prayerLead')) {
-      const { prefix, name } = extractNamePrefix(draft.prayerLead);
-      if (!draft.prayerLeadPrefix) draft.prayerLeadPrefix = prefix;
-      draft.prayerLead = name;
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'assignee')) {
-      draft.assignee = normalizeAssigneeList(draft.assignee);
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'action')) {
-      draft.action = normalizeActionList(draft.action);
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'song')) {
-      draft.song = normalizeSongList(draft.song);
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'worship')) {
-      draft.worship = normalizeWorshipList(draft.worship);
-    }
-    if (Object.prototype.hasOwnProperty.call(draft, 'songAndWorship')) {
-      draft.songAndWorship = normalizeSongAndWorshipList(draft.songAndWorship);
-    }
+    });
 
-    if (Object.prototype.hasOwnProperty.call(draft, 'communionService')) {
-      draft.communionService = draft.communionService ? 'true' : '';
-    }
+    ['whoConducuted', 'givenBy', 'prayerLead'].forEach((key) => {
+      if (!has(draft, key)) return;
+      const { prefix, name } = extractNamePrefix(draft[key]);
+      if (!draft[`${key}Prefix`]) draft[`${key}Prefix`] = prefix;
+      draft[key] = name;
+    });
+
+    ['assignee', 'action'].forEach((key) => { if (has(draft, key)) draft[key] = normalizeCommaList(draft[key]); });
+    ['song', 'worship', 'songAndWorship'].forEach((key) => { if (has(draft, key)) draft[key] = normalizeNameList(draft[key]); });
+    if (has(draft, 'communionService')) draft.communionService = draft.communionService ? 'true' : '';
 
     if (endpoint === 'offerings') {
-      if (Object.prototype.hasOwnProperty.call(draft, 'memberNamePrefix') && draft.memberNamePrefix) {
+      if (has(draft, 'memberNamePrefix') && draft.memberNamePrefix) {
         draft.memberPrefix = draft.memberNamePrefix;
       } else {
-        const prefixMatch = /^((Mr|Mrs|Ms))\s+(.+)$/.exec(String(draft.memberName || ''));
-        if (prefixMatch) {
-          draft.memberPrefix = prefixMatch[1];
-          draft.memberName = prefixMatch[3];
-        } else {
-          draft.memberPrefix = '';
-        }
+        const m = /^((Mr|Mrs|Ms))\s+(.+)$/.exec(String(draft.memberName || ''));
+        draft.memberPrefix = m ? m[1] : '';
+        if (m) draft.memberName = m[3];
       }
     }
-    console.log('Original record date:', rec.date);
-console.log('Mapped record date:', mappedRec.date);
-console.log('Final draft date:', draft.date);
+
     setForm(draft);
     setFileErrors({});
     setEditing(rec.id);
     setShowForm(true);
+  };
+
+  // Converts a leadBy-style list into the payload format and removes the helper prefix keys
+  const buildLeadByPayload = (payload, key) => {
+    const list = normalizeRoleList(payload[key]);
+    const field = fields.find((f) => f.name === key);
+    const prefixOf = (idx) => String(payload[idx === 0 ? `${key}Prefix` : `${key}Prefix_${idx}`] || '').trim();
+
+    if (field && field.multi === true && field.memberOrNot === true) {
+      payload[key] = list
+        .filter((item) => item.name && item.name.trim())
+        .map((item, idx) => ({ name: withPrefix(prefixOf(idx), item.name).trim(), isMember: item.isMember }));
+    } else {
+      payload[key] = list
+        .map((item, idx) => {
+          const name = String(item.name || '').trim();
+          return name ? withPrefix(prefixOf(idx), name) : '';
+        })
+        .filter(Boolean)
+        .join(', ');
+    }
+    delete payload[`${key}Prefix`];
+    Object.keys(payload).forEach((k) => { if (new RegExp(`^${key}Prefix_\\d+$`).test(k)) delete payload[k]; });
   };
 
   const handleSave = async () => {
@@ -884,189 +823,59 @@ console.log('Final draft date:', draft.date);
     setSaving(true);
     try {
       const payload = { ...form };
+
       if (endpoint === 'offerings') {
         payload.memberNamePrefix = payload.memberPrefix || '';
         delete payload.memberPrefix;
-        if (payload.offeringType === 'Other' && payload.customOfferingType) {
-          payload.offeringType = payload.customOfferingType;
-        }
+        if (payload.offeringType === 'Other' && payload.customOfferingType) payload.offeringType = payload.customOfferingType;
         delete payload.customOfferingType;
       }
 
-      if (Object.prototype.hasOwnProperty.call(payload, 'leadBy')) {
-        const list = normalizeLeadByList(payload.leadBy);
-        const field = fields.find(f => f.name === 'leadBy');
-        
-        // Check if this is a multi-input leadBy with memberOrNot
-        if (field && field.multi === true && field.memberOrNot === true) {
-          // Send as array of objects with name and isMember, including prefixes
-          payload.leadBy = list.filter(item => {
-            if (typeof item === 'object') {
-              return item.name && item.name.trim();
-            }
-            return item && item.trim();
-          }).map((item, idx) => {
-            const name = typeof item === 'object' ? item.name : item;
-            const prefix = String(payload[idx === 0 ? 'leadByPrefix' : `leadByPrefix_${idx}`] || '').trim();
-            const finalName = prefix ? `${prefix} ${name}` : name;
-            if (typeof item === 'object') {
-              return { name: finalName.trim(), isMember: item.isMember };
-            }
-            return { name: finalName.trim(), isMember: false };
-          });
-          // Clean up prefix fields
-          delete payload.leadByPrefix;
-          Object.keys(payload).forEach((key) => {
-            if (/^leadByPrefix_\d+$/.test(key)) {
-              delete payload[key];
-            }
-          });
-        } else {
-          // Old format: comma-separated string with prefixes
-          const normalized = list.map((value, idx) => {
-            const name = String(value || '').trim();
-            if (!name) return '';
-            const prefix = String(payload[idx === 0 ? 'leadByPrefix' : `leadByPrefix_${idx}`] || '').trim();
-            return prefix ? `${prefix} ${name}` : name;
-          }).filter(Boolean);
-          payload.leadBy = normalized.join(', ');
-          if (payload.isMember) {
-            list.forEach((_, idx) => {
-              const memberIdKey = `leadByMemberId_${idx}`;
-              if (payload[memberIdKey]) {
-                payload[memberIdKey] = payload[memberIdKey];
-              }
-            });
-          }
-          Object.keys(payload).forEach((key) => {
-            if (/^leadByPrefix_\d+$/.test(key)) {
-              delete payload[key];
-            }
-          });
-        }
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, 'PrayerLeadby')) {
-        const list = normalizeLeadByList(payload.PrayerLeadby);
-        const field = fields.find(f => f.name === 'PrayerLeadby');
-        
-        // Check if this is a multi-input PrayerLeadby with memberOrNot
-        if (field && field.multi === true && field.memberOrNot === true) {
-          // Send as array of objects with name and isMember, including prefixes
-          payload.PrayerLeadby = list.filter(item => {
-            if (typeof item === 'object') {
-              return item.name && item.name.trim();
-            }
-            return item && item.trim();
-          }).map((item, idx) => {
-            const name = typeof item === 'object' ? item.name : item;
-            const prefix = String(payload[idx === 0 ? 'PrayerLeadbyPrefix' : `PrayerLeadbyPrefix_${idx}`] || '').trim();
-            const finalName = prefix ? `${prefix} ${name}` : name;
-            if (typeof item === 'object') {
-              return { name: finalName.trim(), isMember: item.isMember };
-            }
-            return { name: finalName.trim(), isMember: false };
-          });
-          // Clean up prefix fields
-          delete payload.PrayerLeadbyPrefix;
-          Object.keys(payload).forEach((key) => {
-            if (/^PrayerLeadbyPrefix_\d+$/.test(key)) {
-              delete payload[key];
-            }
-          });
-        } else {
-          // Old format: comma-separated string with prefixes
-          const normalized = list.map((value, idx) => {
-            const name = String(value || '').trim();
-            if (!name) return '';
-            const prefix = String(payload[idx === 0 ? 'PrayerLeadbyPrefix' : `PrayerLeadbyPrefix_${idx}`] || '').trim();
-            return prefix ? `${prefix} ${name}` : name;
-          }).filter(Boolean);
-          payload.PrayerLeadby = normalized.join(', ');
-          Object.keys(payload).forEach((key) => {
-            if (/^PrayerLeadbyPrefix_\d+$/.test(key)) {
-              delete payload[key];
-            }
-          });
-        }
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, 'whoConducuted')) {
-        const name = String(payload.whoConducuted || '').trim();
-        const prefix = String(payload.whoConducutedPrefix || '').trim();
-        payload.whoConducuted = prefix ? `${prefix} ${name}` : name;
-        delete payload.whoConducutedPrefix;
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, 'givenBy')) {
-        const name = String(payload.givenBy || '').trim();
-        const prefix = String(payload.givenByPrefix || '').trim();
-        payload.givenBy = prefix ? `${prefix} ${name}` : name;
-        delete payload.givenByPrefix;
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, 'prayerLead')) {
-        const name = String(payload.prayerLead || '').trim();
-        const prefix = String(payload.prayerLeadPrefix || '').trim();
-        payload.prayerLead = prefix ? `${prefix} ${name}` : name;
-        delete payload.prayerLeadPrefix;
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, 'assignee')) {
-        const list = normalizeAssigneeList(payload.assignee);
-        payload.assignee = list.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
-      }
-      if (Object.prototype.hasOwnProperty.call(payload, 'action')) {
-        const list = normalizeActionList(payload.action);
-        payload.action = list.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
-      }
-// vision-fasting: preserve structured member details
-if (endpoint === 'vision-fasting') {
-  ['song', 'worship', 'prayer'].forEach((fieldName) => {
-    if (Object.prototype.hasOwnProperty.call(payload, fieldName)) {
-      payload[fieldName] = normalizeFastingRoleList(payload[fieldName])
-        .filter((item) => item.name.trim() !== '')
-        .map((item) => ({
-          name: item.name.trim(),
-          isMember: item.isMember,
-          memberId: item.isMember ? item.memberId : null,
-          prefix: item.prefix,
-        }));
-    }
-  });
-} else {
-  if (Object.prototype.hasOwnProperty.call(payload, 'song')) {
-    const list = normalizeSongList(payload.song);
-    payload.song = list.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
-  }
+      ['leadBy', 'PrayerLeadby'].forEach((key) => { if (has(payload, key)) buildLeadByPayload(payload, key); });
 
-  if (Object.prototype.hasOwnProperty.call(payload, 'worship')) {
-    const list = normalizeWorshipList(payload.worship);
-    payload.worship = list.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
-  }
-}
-      if (Object.prototype.hasOwnProperty.call(payload, 'songAndWorship')) {
-        const list = normalizeSongAndWorshipList(payload.songAndWorship);
-        payload.songAndWorship = list.map((s) => String(s || '').trim()).filter(Boolean).join(', ');
-      }
+      ['whoConducuted', 'givenBy', 'prayerLead'].forEach((key) => {
+        if (!has(payload, key)) return;
+        payload[key] = withPrefix(String(payload[`${key}Prefix`] || '').trim(), String(payload[key] || '').trim());
+        delete payload[`${key}Prefix`];
+      });
 
-      if (Object.prototype.hasOwnProperty.call(payload, 'communionService')) {
-        payload.communionService = payload.communionService === 'true' || payload.communionService === 'yes' || payload.communionService === '1';
-      }
+      ['assignee', 'action'].forEach((key) => {
+        if (has(payload, key)) payload[key] = joinTrim(normalizeCommaList(payload[key]));
+      });
 
-      fields
-        .filter((f) => f.type === 'number')
-        .forEach((f) => {
-          const v = payload[f.name];
-          if (v === '' || v === null || v === undefined) {
-            payload[f.name] = 0;
-          } else {
-            payload[f.name] = Number.parseInt(String(v), 10) || 0;
-          }
+      // vision-fasting keeps structured member details; everything else is comma-joined text
+      const joinNames = (v) => normalizeNameList(v).map((s) => String(s || '').trim()).filter(Boolean).join(', ');
+      if (endpoint === 'vision-fasting') {
+        ['song', 'worship', 'prayer'].forEach((key) => {
+          if (!has(payload, key)) return;
+          payload[key] = normalizeRoleList(payload[key])
+            .filter((item) => item.name.trim() !== '')
+            .map((item) => ({
+              name: item.name.trim(),
+              isMember: item.isMember,
+              memberId: item.isMember ? item.memberId : null,
+              prefix: item.prefix,
+            }));
         });
+      } else {
+['song', 'worship', 'prayer', 'bibleReading'].forEach((key) => {
+  if (Array.isArray(payload[key])) payload[key] = joinNames(payload[key]);
+});      }
+      if (has(payload, 'songAndWorship')) payload.songAndWorship = joinNames(payload.songAndWorship);
+
+      if (has(payload, 'communionService')) {
+        payload.communionService = ['true', 'yes', '1'].includes(payload.communionService);
+      }
+
+      fields.filter((f) => f.type === 'number').forEach((f) => {
+        const v = payload[f.name];
+        payload[f.name] = v === '' || v === null || v === undefined ? 0 : Number.parseInt(String(v), 10) || 0;
+      });
 
       Object.assign(payload, computeTotal(payload));
 
-      if (editing) {
-        await api.put(`/services/${endpoint}/${editing}`, payload);
-      } else {
-        await api.post(`/services/${endpoint}`, payload);
-      }
+      if (editing) await api.put(`/services/${endpoint}/${editing}`, payload);
+      else await api.post(`/services/${endpoint}`, payload);
 
       setShowForm(false);
       fetchRecords();
@@ -1090,19 +899,68 @@ if (endpoint === 'vision-fasting') {
     }
   };
 
-  // ── View modal ────────────────────────────────────────────────────────────────
+  const validateForm = () => {
+    const errors = {};
+    let firstErrorField = null;
+    const addError = (name, text) => { errors[name] = text; if (!firstErrorField) firstErrorField = name; };
 
+    fields.forEach((field) => {
+      if (field.type === 'section') return;
+      const { name, label } = field;
+      const value = form[name];
+
+      if (field.required) {
+        if (field.type === 'date') {
+          if (!value) addError(name, `${label} is required`);
+        } else if (name === 'leadBy' || name === 'PrayerLeadby') {
+          if (!normalizeRoleList(value).some((i) => i.name && i.name.trim())) addError(name, `${label} is required`);
+        } else if (!value?.trim()) {
+          addError(name, `${label} is required`);
+        }
+      }
+      if (name === 'aadharNumber' && value && value.length !== 12) addError(name, `${label} must be exactly 12 digits`);
+      // max length (text + textarea)
+if (typeof value === 'string' && field.maxLength && field.type !== 'number' && value.length > field.maxLength) {
+  addError(name, `${label} must be at most ${field.maxLength} characters`);
+}
+
+// max words (textarea)
+if (field.maxWords && typeof value === 'string') {
+  const words = value.trim().split(/\s+/).filter(Boolean).length;
+  if (words > field.maxWords) addError(name, `${label} must be at most ${field.maxWords} words`);
+}
+
+// pattern (10-digit phone)
+if (value && field.pattern && !new RegExp(field.pattern).test(String(value))) {
+  addError(name, field.pattern === '^[0-9]{10}$' ? `${label} must be exactly 10 digits` : `${label} is invalid`);
+}
+
+// number min / max
+if (field.type === 'number' && value !== '' && value !== null && value !== undefined) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) addError(name, `${label} must be a number`);
+  else if (n < (field.min ?? 0)) addError(name, `${label} must be at least ${field.min ?? 0}`);
+  else if (field.max !== undefined && n > field.max) addError(name, `${label} must be at most ${field.max}`);
+}
+    });
+
+    setFormErrors(errors);
+
+    if (firstErrorField) {
+      setTimeout(() => {
+        const el = document.querySelector(`[name="${firstErrorField}"]`) || document.querySelector(`[data-field="${firstErrorField}"]`);        if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+      }, 100);
+    }
+    return !firstErrorField;
+  };
+
+  // ── View modal / Bible / file helpers ───────────────────────────────────────
   const handleViewRecord = (rec) => {
     setSelectedRecord(computeTotal(computeMinistersTotal(rec)));
     setShowViewModal(true);
   };
 
-  // ── Bible fetcher ─────────────────────────────────────────────────────────────
-
-  const openBibleFetcher = (fieldName) => {
-    setBibleFieldTarget(fieldName);
-    setShowBibleFetcher(true);
-  };
+  const openBibleFetcher = (fieldName) => { setBibleFieldTarget(fieldName); setShowBibleFetcher(true); };
 
   const handleVerseSelect = (verseText) => {
     setForm((prev) => ({ ...prev, [bibleFieldTarget]: verseText }));
@@ -1110,39 +968,30 @@ if (endpoint === 'vision-fasting') {
     setBibleFieldTarget('');
   };
 
-  // ── File upload / view ────────────────────────────────────────────────────────
+  const handleFileUpload = async (fieldName, file) => {
+    if (!file) return;
+    const fail = (text) => setFileErrors({ ...fileErrors, [fieldName]: text });
+    const isImage = ALLOWED_IMAGE_TYPES.includes(file.type);
 
-const handleFileUpload = async (fieldName, file) => {
-  if (!file) return;
-
-  if (endpoint === 'marriage' || endpoint === 'funeral' || endpoint === 'baptism') {
-    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
-      setFileErrors({ ...fileErrors, [fieldName]: 'Only image files (PNG, JPEG, JPG) are allowed' });
-      return;
+    if (IMAGE_ONLY_ENDPOINTS.includes(endpoint)) {
+      if (!isImage) return fail('Only image files (PNG, JPEG, JPG) are allowed');
+      if (file.size > MAX_IMAGE_SIZE_BYTES) return fail('Please upload an image within 5MB');
+    } else if (isImage && file.size > MAX_IMAGE_SIZE_BYTES) {
+      return fail('Please upload an image within 5MB');
     }
-    if (file.size > MAX_IMAGE_SIZE_BYTES) {
-      setFileErrors({ ...fileErrors, [fieldName]: 'Please upload an image within 5MB' });
-      return;
-    }
-  } else if (ALLOWED_IMAGE_TYPES.includes(file.type) && file.size > MAX_IMAGE_SIZE_BYTES) {
-    setFileErrors({ ...fileErrors, [fieldName]: 'Please upload an image within 5MB' });
-    return;
-  }
 
-  setUploadingFields((prev) => ({ ...prev, [fieldName]: true }));
-  const formData = new FormData();
-  formData.append('file', file);
-  try {
-    const { data } = await api.post('/upload/single', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-    setForm((prev) => ({ ...prev, [fieldName]: data.url }));
-  } catch {
-    setMsg({ type: 'danger', text: 'File upload failed' });
-  } finally {
-    setUploadingFields((prev) => ({ ...prev, [fieldName]: false }));
-  }
-};
+    setUploadingFields((prev) => ({ ...prev, [fieldName]: true }));
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const { data } = await api.post('/upload/single', formData, { headers: { 'Content-Type': 'multipart/form-data' } });
+      setForm((prev) => ({ ...prev, [fieldName]: data.url }));
+    } catch {
+      setMsg({ type: 'danger', text: 'File upload failed' });
+    } finally {
+      setUploadingFields((prev) => ({ ...prev, [fieldName]: false }));
+    }
+  };
 
   const handleViewFile = async (fileUrl) => {
     if (!fileUrl) return;
@@ -1158,321 +1007,206 @@ const handleFileUpload = async (fieldName, file) => {
     }
   };
 
-  // ── Fetch member details and auto-fill form fields (marriage service) ─────────
-const handleMemberSelect = async (memberIdOrObj, prefix) => {
-  try {
-    const memberId = typeof memberIdOrObj === 'object' && memberIdOrObj !== null
-      ? memberIdOrObj.id
-      : memberIdOrObj;
-
-    const { data: member } = await api.get(`/members/${memberId}`);
-
-    // Compute education string based on educationType and currentLevel
-    let educationValue = '';
-    const type = member.educationType || '';
-    const level = member.currentLevel || '';
-    const detail = member.educationDetail || '';
-
-    if (type === 'School') {
-      educationValue = level || detail;
-    } else if (type === 'Diploma') {
-      educationValue = level || detail;
-    } else if (type === 'College') {
-      educationValue = level || detail;
-    } else {
-      educationValue = detail;
-    }
-
-    const updates = {};
-
-    if (prefix === 'groom') {
-      updates.groomName = `${member.firstName || ''} ${member.lastName || ''}`.trim();
-      updates.groomNamePrefix = member.firstNamePrefix || '';
-      updates.groomDob = member.dob ? member.dob.split('T')[0] : '';
-      updates.groomPhone = member.contactNo || '';
-      updates.groomEducation = educationValue;
-      updates.groomWork = member.occupation || '';
-      updates.groomFatherName = member.family?.headName || '';
-      updates.groomFatherNamePrefix = member.family?.headNamePrefix || '';
-
-      const addressParts = [member.doorNoBuilding, member.street, member.area, member.taluk, member.pincode].filter(Boolean);
-      updates.groomAddress = addressParts.join(', ');
-      updates.groomIsMember = true;
-    } else if (prefix === 'bride') {
-      updates.brideName = `${member.firstName || ''} ${member.lastName || ''}`.trim();
-      updates.brideNamePrefix = member.firstNamePrefix || '';
-      updates.brideDob = member.dob ? member.dob.split('T')[0] : '';
-      updates.bridePhone = member.contactNo || '';
-      updates.brideEducation = educationValue;
-      updates.brideWork = member.occupation || '';
-      updates.brideFatherName = member.family?.headName || '';
-      updates.brideFatherNamePrefix = member.family?.headNamePrefix || '';
-
-      const addressParts = [member.doorNoBuilding, member.street, member.area, member.taluk, member.pincode].filter(Boolean);
-      updates.brideAddress = addressParts.join(', ');
-      updates.brideIsMember = true;
-    }
-
-    setForm(prev => ({ ...prev, ...updates }));
-  } catch (err) {
-    console.error('Member details fetch failed:', err.message);
-    setMsg({ type: 'danger', text: 'Failed to fetch member details' });
+  // ── Field accessors / name formatting ───────────────────────────────────────
+const getFieldValue = (rec, fieldName) => {
+  if (endpoint === 'hospital-visiting') {
+    if (fieldName === 'name') return rec.patientName;
+    if (fieldName === 'hospital') return rec.hospitalName;
   }
-};
-  // ── PDF generation ─────────────────────────────────────────────────────────────
 
+  if (endpoint === 'offerings') {
+    if (fieldName === 'name') return rec.memberName;
+
+  if (fieldName === 'customOfferingType') {
+    return rec.offeringType && !OFFERING_TYPES.includes(rec.offeringType)
+      ? rec.offeringType
+      : '';
+  }
+}
+
+  return rec[fieldName];
+};
+
+  const rawViewPhotoUrl = hasField('photo') ? getFieldValue(selectedRecord || {}, 'photo') : '';
+  const viewPhotoUrl = typeof rawViewPhotoUrl === 'string' ? rawViewPhotoUrl.trim() : '';
+  const hasViewPhotoUrl = Boolean(viewPhotoUrl && !['null', 'undefined', 'false'].includes(viewPhotoUrl.toLowerCase()));
+  const resolvedViewPhotoUrl = hasViewPhotoUrl ? resolveFileUrl(viewPhotoUrl) : '';
+
+  const getNamePrefixValue = (rec, sourceName) => {
+    const prefixField = `${sourceName}Prefix`;
+    const explicit = [];
+    if (has(rec, prefixField) && rec[prefixField]) explicit.push(String(rec[prefixField]).trim());
+    for (let i = 1; has(rec, `${prefixField}_${i}`); i += 1) {
+      if (rec[`${prefixField}_${i}`]) explicit.push(String(rec[`${prefixField}_${i}`]).trim());
+    }
+    if (explicit.length > 0) return explicit.join(', ');
+
+    const rawValue = getFieldValue(rec, sourceName);
+    if (sourceName === 'leadBy') {
+      const prefixes = normalizeRoleList(rawValue).map((item) => extractNamePrefix(item.name).prefix).filter(Boolean);
+      if (prefixes.length > 0) return prefixes.join(', ');
+    }
+    return extractNamePrefix(rawValue).prefix;
+  };
+
+  const formatNameWithPrefix = (rec, fieldName) => {
+    if (fieldName === 'leadBy' || fieldName === 'PrayerLeadby') {
+      return normalizeRoleList(getFieldValue(rec, fieldName))
+        .map((item, idx) => {
+          const { prefix, name } = extractNamePrefix(item.name);
+          const explicit = String(rec[idx === 0 ? `${fieldName}Prefix` : `${fieldName}Prefix_${idx}`] || '').trim();
+          return withPrefix(explicit || prefix, name);
+        })
+        .filter(Boolean)
+        .join(', ');
+    }
+    if (['whoConducuted', 'givenBy', 'prayerLead'].includes(fieldName)) {
+      return withPrefix(String(rec[`${fieldName}Prefix`] || '').trim(), String(getFieldValue(rec, fieldName) || '').trim());
+    }
+    const name = String(getFieldValue(rec, fieldName) || '').trim();
+    return name ? withPrefix(getNamePrefixValue(rec, fieldName), name) : '';
+  };
+
+  const isSongMulti = (f) => f.name === 'song' && ['funeral', 'special-meeting', 'sunday-mount', 'service', 'vision-fasting'].includes(endpoint);
+  const isWorshipMulti = (f) => f.name === 'worship' && ['funeral', 'special-meeting', 'sunday-mount', 'vision-fasting'].includes(endpoint);
+  const isLeadByMulti = (f) => ['leadBy', 'PrayerLeadby', 'bibleReading', 'songAndWorship'].includes(f.name) && f.multi === true && f.memberOrNot === true;
+  const isFastingRoleMulti = (f) => ['song', 'worship', 'prayer'].includes(f.name) && f.multi === true && f.memberOrNot === true;
+
+  // ── PDF ─────────────────────────────────────────────────────────────────────
   const downloadRecordPdf = async (record) => {
     try {
       const doc = new jsPDF({ unit: 'pt', format: 'a4' });
       const pageWidth = doc.internal.pageSize.getWidth();
-      let y = 40;
+      let y = 130;
+      const ensureSpace = (limit) => { if (y > limit) { doc.addPage(); y = 60; } };
+      const setFont = (style, size) => { doc.setFont('helvetica', style); doc.setFontSize(size); };
 
-      // Get church info for header
       let churchInfo = null;
       try {
-        const churchResp = await api.get('/churches/my-church');
-        churchInfo = churchResp.data;
+        churchInfo = (await api.get('/churches/my-church')).data;
       } catch (e) {
         console.warn('Church info fetch failed:', e.message);
       }
 
-      const churchName = churchInfo?.name || 'Church';
-      const logoUrl = churchInfo?.logo;
-
-      // Helper function to fetch as data URL using backend proxy for S3
-      const fetchAsDataUrl = async (url) => {
-        if (!url) return '';
-        if (String(url).startsWith('data:')) {
-          return url;
-        }
-
-        // Use backend proxy endpoint for S3 URLs to avoid CORS issues
-        if (String(url).includes('s3') || String(url).includes('amazonaws')) {
-          try {
-            const proxyResp = await api.get('/upload/image-base64', { params: { url } });
-            return proxyResp.data.base64;
-          } catch (err) {
-            console.error('File proxy failed:', err.message);
-            throw err;
-          }
-        }
-
-        // Fetch other URLs directly
-        try {
-          const response = await fetch(url);
-          if (!response.ok) {
-            throw new Error(`Failed to fetch: ${response.status}`);
-          }
-          const blob = await response.blob();
-          return await new Promise((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onerror = () => reject(new Error('Failed to read file'));
-            reader.onload = () => resolve(reader.result);
-            reader.readAsDataURL(blob);
-          });
-        } catch (err) {
-          console.error('Data URL conversion failed:', err.message);
-          throw err;
-        }
-      };
-
-      // Add church logo if available
-      const headerLogoSize = 45;
-      const headerLogoX = 40;
-      const headerLogoY = 30;
       let headerTextX = 110;
-
-      if (logoUrl) {
+      if (churchInfo?.logo) {
         try {
-          const dataUrl = await fetchAsDataUrl(logoUrl);
-          const isPng = String(dataUrl).startsWith('data:image/png');
-          const imgType = isPng ? 'PNG' : 'JPEG';
-          doc.addImage(dataUrl, imgType, headerLogoX, headerLogoY, headerLogoSize, headerLogoSize);
-          headerTextX = headerLogoX + headerLogoSize + 12;
+          addDataImage(doc, await fetchAsDataUrl(churchInfo.logo), 40, 30, 45, 45);
+          headerTextX = 40 + 45 + 12;
         } catch (e) {
           console.warn('Logo load failed for PDF:', e.message);
         }
       }
 
-      // Header
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(16);
-      doc.text(churchName, headerTextX, 55);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(11);
+      setFont('bold', 16);
+      doc.text(churchInfo?.name || 'Church', headerTextX, 55);
+      setFont('normal', 11);
       doc.text(`${title} Report`, headerTextX, 75);
-
-      // Separator line
       doc.setDrawColor(200);
       doc.line(40, 105, pageWidth - 40, 105);
-      y = 130;
 
-      // Prepare record data
+      // Build rows
       const rows = [];
       const photoFields = [];
-      fields.filter(f => f.type !== 'section').forEach(field => {
+      const imageEndpoint = IMAGE_ONLY_ENDPOINTS.includes(endpoint);
+      fields.filter((f) => f.type !== 'section').forEach((field) => {
         let value = getFieldValue(record, field.name);
-
-        if (field.type === 'date') {
-          value = value ? new Date(value).toLocaleDateString('en-IN') : '—';
-        } else if (field.type === 'time') {
-          value = formatTableTime(value);
-        } else if (field.type === 'checkbox') {
-          value = value ? 'Yes' : 'No';
-        } else if (field.type === 'file') {
-          if ((endpoint === 'marriage' || endpoint === 'funeral' || endpoint === 'baptism') && value) {
-            photoFields.push({ label: field.label, url: value });
-            value = 'See photos below';
-          } else {
-            value = value ? 'Yes' : 'No';
-          }
-        } else if (field.name === 'leadBy') {
-          value = formatNameWithPrefix(record, 'leadBy') || '—';
-        } else if (isNameField(field.name)) {
-          value = formatNameWithPrefix(record, field.name) || '—';
-        } else if (field.name === 'assignee') {
-          value = normalizeAssigneeList(value)
-            .map((s) => String(s || '').trim()).filter(Boolean).join(', ') || '—';
-        } else if (isSongMulti(field)) {
-          value = normalizeSongList(value)
-            .map((s) => String(s || '').trim()).filter(Boolean).join(', ') || '—';
-        } else if (isWorshipMulti(field)) {
-          value = normalizeWorshipList(value)
-            .map((s) => String(s || '').trim()).filter(Boolean).join(', ') || '—';
-        } else {
-          value = value || '—';
+        if (field.type === 'date') value = value ? new Date(value).toLocaleDateString('en-IN') : '—';
+        else if (field.type === 'time') value = formatTableTime(value);
+        else if (field.type === 'checkbox') value = value ? 'Yes' : 'No';
+        else if (field.type === 'file') {
+          if (imageEndpoint && value) { photoFields.push({ label: field.label, url: value }); value = 'See photos below'; }
+          else value = value ? 'Yes' : 'No';
         }
-
+        else if (field.name === 'leadBy' || isNameField(field.name)) value = formatNameWithPrefix(record, field.name) || '—';
+        else if (field.name === 'assignee') value = joinTrim(normalizeCommaList(value)) || '—';
+        else if (isSongMulti(field) || isWorshipMulti(field)) value = joinTrim(normalizeNameList(value)) || '—';
+        else value = value || '—';
         rows.push([field.label, value]);
       });
 
-      // Draw record details
+      // Details
       const labelX = 40;
       const valueX = 180;
       const maxValueWidth = pageWidth - 40 - valueX;
-
       doc.setFontSize(11);
       for (const [label, value] of rows) {
-        const valueText = String(value ?? '—');
         doc.setFont('helvetica', 'bold');
         doc.text(`${label}:`, labelX, y);
         doc.setFont('helvetica', 'normal');
-
-        const wrapped = doc.splitTextToSize(valueText, maxValueWidth);
+        const wrapped = doc.splitTextToSize(String(value ?? '—'), maxValueWidth);
         doc.text(wrapped, valueX, y);
         y += Math.max(18, wrapped.length * 14);
-
-        if (y > 760) {
-          doc.addPage();
-          y = 60;
-        }
+        ensureSpace(760);
       }
 
-      // Add photos section for marriage, funeral, and baptism services
-      if ((endpoint === 'marriage' || endpoint === 'funeral' || endpoint === 'baptism') && photoFields.length > 0) {
+      // Photos
+      if (imageEndpoint && photoFields.length > 0) {
         y += 20;
-        if (y > 700) {
-          doc.addPage();
-          y = 60;
-        }
-
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(14);
+        ensureSpace(700);
+        setFont('bold', 14);
         doc.text('Uploaded Photos', 40, y);
         y += 20;
-
-        doc.setFont('helvetica', 'normal');
-        doc.setFontSize(11);
+        setFont('normal', 11);
 
         const photoSize = 80;
         const photoGap = 15;
         const photosPerRow = 2;
-        let currentRowPhotos = 0;
+        let inRow = 0;
 
         for (const photo of photoFields) {
-          if (currentRowPhotos === 0) {
-            y += 10;
-          }
-
-          const photoX = 40 + currentRowPhotos * (photoSize + photoGap);
-
+          if (inRow === 0) y += 10;
+          const photoX = 40 + inRow * (photoSize + photoGap);
+          let rowAdvance;
           try {
-            const photoDataUrl = await fetchAsDataUrl(photo.url);
-            const isPng = String(photoDataUrl).startsWith('data:image/png');
-            const imgType = isPng ? 'PNG' : 'JPEG';
-            doc.addImage(photoDataUrl, imgType, photoX, y, photoSize, photoSize);
-
+            addDataImage(doc, await fetchAsDataUrl(photo.url), photoX, y, photoSize, photoSize);
             doc.setFontSize(9);
-            const labelWrapped = doc.splitTextToSize(photo.label, photoSize);
-            doc.text(labelWrapped, photoX, y + photoSize + 8);
+            doc.text(doc.splitTextToSize(photo.label, photoSize), photoX, y + photoSize + 8);
             doc.setFontSize(11);
-
-            currentRowPhotos++;
-            if (currentRowPhotos >= photosPerRow) {
-              currentRowPhotos = 0;
-              y += photoSize + 25;
-
-              if (y > 700) {
-                doc.addPage();
-                y = 60;
-              }
-            }
+            rowAdvance = photoSize + 25;
           } catch (e) {
             console.warn('Photo load failed for PDF:', photo.label, e.message);
             doc.setFontSize(9);
             doc.text(`${photo.label}: (Failed to load)`, photoX, y);
             doc.setFontSize(11);
-            currentRowPhotos++;
-            if (currentRowPhotos >= photosPerRow) {
-              currentRowPhotos = 0;
-              y += 25;
-            }
+            rowAdvance = 25;
+          }
+          inRow += 1;
+          if (inRow >= photosPerRow) {
+            inRow = 0;
+            y += rowAdvance;
+            if (rowAdvance > 25) ensureSpace(700);
           }
         }
-
-        if (currentRowPhotos > 0) {
-          y += photoSize + 25;
-        }
+        if (inRow > 0) y += photoSize + 25;
       }
 
-      // Add updated by info if available
+      // Updated by
       if (record.updatedBy) {
-        if (y > 700) {
-          doc.addPage();
-          y = 60;
-        }
+        ensureSpace(700);
         y += 10;
-        doc.setFont('helvetica', 'bold');
-        doc.setFontSize(12);
+        setFont('bold', 12);
         doc.text('Updated By:', 40, y);
         y += 20;
-
-        if (record.updatedBy.photo) {
+        const { photo, name, email } = record.updatedBy;
+        let drewPhoto = false;
+        if (photo) {
           try {
-            const adminDataUrl = await fetchAsDataUrl(record.updatedBy.photo);
-            const isPng = String(adminDataUrl).startsWith('data:image/png');
-            const imgType = isPng ? 'PNG' : 'JPEG';
-            doc.addImage(adminDataUrl, imgType, 40, y, 60, 60);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(11);
-            doc.text(`${record.updatedBy.name}`, 110, y + 20);
-            doc.text(`${record.updatedBy.email}`, 110, y + 35);
+            addDataImage(doc, await fetchAsDataUrl(photo), 40, y, 60, 60);
+            setFont('normal', 11);
+            doc.text(`${name}`, 110, y + 20);
+            doc.text(`${email}`, 110, y + 35);
             y += 70;
-          } catch (e) {
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(11);
-            doc.text(`${record.updatedBy.name} (${record.updatedBy.email})`, 40, y);
-            y += 20;
-          }
-        } else {
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(11);
-          doc.text(`${record.updatedBy.name} (${record.updatedBy.email})`, 40, y);
+            drewPhoto = true;
+          } catch { /* fall through to text-only */ }
+        }
+        if (!drewPhoto) {
+          setFont('normal', 11);
+          doc.text(`${name} (${email})`, 40, y);
           y += 20;
         }
       }
 
-      // Save PDF
       const safeTitle = title.replace(/\s+/g, '_');
       const timestamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
       doc.save(`${safeTitle}_Report_${timestamp}.pdf`);
@@ -1484,26 +1218,22 @@ const handleMemberSelect = async (memberIdOrObj, prefix) => {
     }
   };
 
-  // ── Excel export ──────────────────────────────────────────────────────────────
-
+  // ── Excel ───────────────────────────────────────────────────────────────────
   const exportToExcel = async () => {
     try {
       const allFields = fields.filter((f) => f.type !== 'section');
       const workbook = new ExcelJS.Workbook();
       const worksheet = workbook.addWorksheet(title);
+      const fillOf = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
 
       const headerRow = worksheet.addRow(allFields.map((f) => f.label));
       headerRow.font = { bold: true };
-      headerRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0E0E0' } };
+      headerRow.fill = fillOf('FFE0E0E0');
 
       for (let rowIndex = 0; rowIndex < visibleRecords.length; rowIndex++) {
         const record = visibleRecords[rowIndex];
-        const rowData = [];
-
-        for (let colIndex = 0; colIndex < allFields.length; colIndex++) {
-          const field = allFields[colIndex];
+        const rowData = allFields.map((field) => {
           let value = record[field.name];
-
           if (field.type === 'date' && value) value = new Date(value).toLocaleDateString('en-IN');
           if (field.type === 'time' && value) value = formatTableTime(value);
           if (field.type === 'checkbox') value = value ? 'Yes' : 'No';
@@ -1512,70 +1242,48 @@ const handleMemberSelect = async (memberIdOrObj, prefix) => {
             value = opt ? (opt.label || opt) : value;
           }
           if (field.step === '0.01' && value) value = parseFloat(value).toFixed(2);
-          if (field.type === 'file' && value) { rowData.push(''); continue; }
-
-          rowData.push(value || '');
-        }
-
+          if (field.type === 'file' && value) return '';
+          return value || '';
+        });
         const row = worksheet.addRow(rowData);
 
         // Embed images
         for (let colIndex = 0; colIndex < allFields.length; colIndex++) {
           const field = allFields[colIndex];
-          if (field.type === 'file' && record[field.name]) {
-            try {
-              const { data } = await api.get('/upload/image-base64', { params: { url: record[field.name] } });
-              const base64Data = data.base64.replace(/^data:image\/\w+;base64,/, '');
-              const buffer = Buffer.from(base64Data, 'base64');
-              const imageType = data.mimeType === 'image/png' ? 'png' : 'jpeg';
-              const imageId = workbook.addImage({ buffer, extension: imageType });
-
-              worksheet.addImage(imageId, {
-                tl: { col: colIndex, row: rowIndex + 1 },
-                br: { col: colIndex + 1, row: rowIndex + 2 },
-                editAs: 'oneCell',
-              });
-              row.height = 80;
-            } catch (imgErr) {
-              console.error('Image embed failed:', imgErr.message);
-              worksheet.getCell(rowIndex + 2, colIndex + 1).value =
-                imgErr.response?.status === 404 ? 'Image not found' : record[field.name];
-            }
+          if (field.type !== 'file' || !record[field.name]) continue;
+          try {
+            const { data } = await api.get('/upload/image-base64', { params: { url: record[field.name] } });
+            const buffer = Buffer.from(data.base64.replace(/^data:image\/\w+;base64,/, ''), 'base64');
+            const imageId = workbook.addImage({ buffer, extension: data.mimeType === 'image/png' ? 'png' : 'jpeg' });
+            worksheet.addImage(imageId, {
+              tl: { col: colIndex, row: rowIndex + 1 },
+              br: { col: colIndex + 1, row: rowIndex + 2 },
+              editAs: 'oneCell',
+            });
+            row.height = 80;
+          } catch (imgErr) {
+            console.error('Image embed failed:', imgErr.message);
+            worksheet.getCell(rowIndex + 2, colIndex + 1).value = imgErr.response?.status === 404 ? 'Image not found' : record[field.name];
           }
         }
       }
 
-      // Auto-size columns
       worksheet.columns.forEach((col) => {
         let max = 0;
-        col.eachCell({ includeEmpty: true }, (cell) => {
-          const len = cell.value ? String(cell.value).length : 0;
-          if (len > max) max = len;
-        });
+        col.eachCell({ includeEmpty: true }, (cell) => { max = Math.max(max, cell.value ? String(cell.value).length : 0); });
         col.width = Math.min(max + 2, 50);
       });
 
-      // Add TOTAL AMOUNT summary row for offerings
       if (endpoint === 'offerings') {
         const totalAmount = visibleRecords.reduce((sum, r) => sum + (Number(r.amount || r.totalAmount || 0) || 0), 0);
-
         worksheet.addRow([]);
-
-        const summaryRow = worksheet.addRow(allFields.map((f) => {
-          if (f.name === 'amount') {
-            return `TOTAL AMOUNT = ${totalAmount}`;
-          }
-          return '';
-        }));
-
+        const summaryRow = worksheet.addRow(allFields.map((f) => (f.name === 'amount' ? `TOTAL AMOUNT = ${totalAmount}` : '')));
         summaryRow.font = { bold: true };
-        summaryRow.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFE0B0' } };
+        summaryRow.fill = fillOf('FFFFE0B0');
       }
 
-      const cleanTitle = title.replace(/[^a-zA-Z0-9]/g, '_');
-      const fileName = `${cleanTitle}_${new Date().toISOString().split('T')[0]}.xlsx`;
+      const fileName = `${title.replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().split('T')[0]}.xlsx`;
       const buffer = await workbook.xlsx.writeBuffer();
-
       const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -1593,144 +1301,8 @@ const handleMemberSelect = async (memberIdOrObj, prefix) => {
     }
   };
 
-  // ── Form field setter ─────────────────────────────────────────────────────────
-
-  const restrictSpecialChars = (value) => {
-    if (value === null || value === undefined) return '';
-    return String(value).replace(/[^a-zA-Z0-9\s.,'-]/g, '');
-  };
-
-  const restrictToLettersOnly = (value) => {
-    if (value === null || value === undefined) return '';
-    return String(value).replace(/[^a-zA-Z\s]/g, '');
-  };
-
-  const restrictToNumbersOnly = (value) => {
-    if (value === null || value === undefined) return '';
-    return String(value).replace(/[^0-9]/g, '');
-  };
-
-  const nameFields = new Set([
-    'name', 'babyName', 'fatherName', 'motherName', 'groomName', 'groomFatherName',
-    'groomWitnessName', 'brideName', 'brideFatherName', 'brideWitnessName', 'witness',
-    'believerName', 'patientName', 'memberName', 'prayerLead',
-    'whoWent', 'givenBy', 'whoConducuted', 'headName', 'familyHead',
-    'childName', 'spouseName', 'firstName', 'lastName',
-  ]);
-
-  const isNameField = (fieldName) => nameFields.has(fieldName);
-
-  const isLetterOnlyField = (fieldName) => {
-    const letterOnlyFields = [
-      'name', 'babyName', 'fatherName', 'motherName', 'groomName', 'groomFatherName',
-      'groomWitnessName', 'brideName', 'brideFatherName', 'brideWitnessName', 'witness',
-      'believerName', 'patientName', 'memberName', 'PrayerLeadby', 'prayerLead', 'whoWent',
-      'givenBy', 'whoConducuted', 'headName', 'familyHead', 'childName',
-      'spouseName', 'firstName', 'lastName', 'village', 'area', 'whichArea', 'churchPlace',
-      'marriagePlace', 'assignee', 'event',
-    ];
-    return letterOnlyFields.includes(fieldName);
-  };
-
-  const isNumberOnlyField = (fieldName) => {
-    const numberOnlyFields = [
-      'phone', 'groomPhone', 'bridePhone', 'pincode', 'amount', 'yearsOfMinistry', 'aadharNumber',
-    ];
-    return numberOnlyFields.includes(fieldName);
-  };
-
-  const set = (name, value) =>
-    setForm((p) => {
-      let processedValue = value;
-      if (!Array.isArray(value)) {
-        if (isNumberOnlyField(name)) {
-          processedValue = restrictToNumbersOnly(value);
-        } else if (isLetterOnlyField(name)) {
-          processedValue = restrictToLettersOnly(value);
-        } else if (isNameField(name)) {
-          processedValue = restrictSpecialChars(value);
-        }
-      }
-      const next = { ...p, [name]: processedValue };
-      if (name === 'totalMale' || name === 'totalFemale' || name === 'totalChildren') {
-        return computeTotal(next);
-      }
-      if (name === 'ministerMale' || name === 'ministerFemale' || name === 'ministerChildren') {
-        return computeMinistersTotal(next);
-      }
-      return next;
-    });
-
-  const validateForm = () => {
-    const errors = {};
-    let isValid = true;
-    let firstErrorField = null;
-
-    fields.forEach((field) => {
-      if (field.type === 'section') return;
-      if (field.required) {
-        if (field.type === 'date') {
-          if (!form[field.name]) {
-            errors[field.name] = `${field.label} is required`;
-            isValid = false;
-            if (!firstErrorField) firstErrorField = field.name;
-          }
-        } else if (field.name === 'leadBy' || field.name === 'PrayerLeadby') {
-          const list = normalizeLeadByList(form[field.name]);
-          const hasValue = list.some(item => {
-            if (typeof item === 'object') {
-              return item.name && item.name.trim();
-            }
-            return item && typeof item === 'string' && item.trim();
-          });
-          if (!hasValue) {
-            errors[field.name] = `${field.label} is required`;
-            isValid = false;
-            if (!firstErrorField) firstErrorField = field.name;
-          }
-        } else if (!form[field.name]?.trim()) {
-          errors[field.name] = `${field.label} is required`;
-          isValid = false;
-          if (!firstErrorField) firstErrorField = field.name;
-        }
-      }
-      if (field.type === 'number' && field.pattern === '^[0-9]{10}$' && form[field.name] && form[field.name].length < 10) {
-        errors[field.name] = `${field.label} must be 10 digits`;
-        isValid = false;
-        if (!firstErrorField) firstErrorField = field.name;
-      }
-      if (field.type === 'number' && field.maxLength && form[field.name] && form[field.name].length < field.maxLength) {
-        errors[field.name] = `${field.label} must be ${field.maxLength} digits`;
-        isValid = false;
-        if (!firstErrorField) firstErrorField = field.name;
-      }
-      if (field.name === 'aadharNumber' && form[field.name] && form[field.name].length !== 12) {
-        errors[field.name] = `${field.label} must be exactly 12 digits`;
-        isValid = false;
-        if (!firstErrorField) firstErrorField = field.name;
-      }
-    });
-
-    setFormErrors(errors);
-
-    // Scroll to first error field if validation fails
-    if (!isValid && firstErrorField) {
-      setTimeout(() => {
-        const errorElement = document.querySelector(`[name="${firstErrorField}"]`);
-        if (errorElement) {
-          errorElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          errorElement.focus();
-        }
-      }, 100);
-    }
-
-    return isValid;
-  };
-
-  // ── Summary columns ───────────────────────────────────────────────────────────
-
+  // ── Table columns / pagination ──────────────────────────────────────────────
   let summaryFields = fields.filter((f) => f.type !== 'section').slice(0, 4);
-
   if (endpoint === 'cry-for-revival') {
     summaryFields = [
       ...summaryFields.slice(0, 3),
@@ -1741,301 +1313,583 @@ const handleMemberSelect = async (memberIdOrObj, prefix) => {
       { name: 'total', label: 'Total', type: 'number' },
     ];
   }
-
   if (endpoint === 'offerings') {
     summaryFields = fields.filter((f) => f.type !== 'section' && ['date', 'memberName', 'offeringType', 'amount', 'month'].includes(f.name));
   }
 
-  // ── Field value accessor (handles hospital-visiting alias) ────────────────────
-
-  const getFieldValue = (rec, fieldName) => {
-    if (endpoint === 'hospital-visiting') {
-      if (fieldName === 'name') return rec.patientName;
-      if (fieldName === 'hospital') return rec.hospitalName;
-    }
-    return rec[fieldName];
-  };
-
-  const extractNamePrefix = (name) => {
-    const match = /^((Mr|Mrs|Ms))\.?\s+(.+)$/i.exec(String(name || ''));
-    return {
-      prefix: match ? match[1] : '',
-      name: match ? match[3] : String(name || ''),
-    };
-  };
-
-  const getNamePrefixValue = (rec, sourceName) => {
-    const prefixField = `${sourceName}Prefix`;
-
-    const explicitPrefixes = [];
-    if (Object.prototype.hasOwnProperty.call(rec, prefixField) && rec[prefixField]) {
-      explicitPrefixes.push(String(rec[prefixField]).trim());
-    }
-
-    let suffixIndex = 1;
-    while (Object.prototype.hasOwnProperty.call(rec, `${prefixField}_${suffixIndex}`)) {
-      const suffixValue = rec[`${prefixField}_${suffixIndex}`];
-      if (suffixValue) explicitPrefixes.push(String(suffixValue).trim());
-      suffixIndex += 1;
-    }
-
-    if (explicitPrefixes.length > 0) {
-      return explicitPrefixes.join(', ');
-    }
-
-    const rawValue = getFieldValue(rec, sourceName);
-    if (sourceName === 'leadBy') {
-      const prefixes = normalizeLeadByList(rawValue)
-        .map((item) => extractNamePrefix(item).prefix)
-        .filter(Boolean);
-      if (prefixes.length > 0) {
-        return prefixes.join(', ');
-      }
-    }
-
-    return extractNamePrefix(rawValue).prefix;
-  };
-
-  const formatNameWithPrefix = (rec, fieldName) => {
-    if (fieldName === 'leadBy') {
-      return normalizeLeadByList(getFieldValue(rec, 'leadBy'))
-        .map((value, idx) => {
-          const { prefix, name } = extractNamePrefix(value);
-          const explicitPrefix = String(rec[idx === 0 ? 'leadByPrefix' : `leadByPrefix_${idx}`] || '').trim();
-          const finalPrefix = explicitPrefix || prefix;
-          return finalPrefix ? `${finalPrefix} ${name}` : name;
-        })
-        .filter(Boolean)
-        .join(', ');
-    }
-    if (fieldName === 'PrayerLeadby') {
-      return normalizeLeadByList(getFieldValue(rec, 'PrayerLeadby'))
-        .map((value, idx) => {
-          const { prefix, name } = extractNamePrefix(value);
-          const explicitPrefix = String(rec[idx === 0 ? 'PrayerLeadbyPrefix' : `PrayerLeadbyPrefix_${idx}`] || '').trim();
-          const finalPrefix = explicitPrefix || prefix;
-          return finalPrefix ? `${finalPrefix} ${name}` : name;
-        })
-        .filter(Boolean)
-        .join(', ');
-    }
-    if (fieldName === 'whoConducuted' || fieldName === 'givenBy' || fieldName === 'prayerLead') {
-      const rawValue = getFieldValue(rec, fieldName);
-      const prefix = String(rec[`${fieldName}Prefix`] || '').trim();
-      const name = String(rawValue || '').trim();
-      return prefix ? `${prefix} ${name}` : name;
-    }
-
-    const rawValue = getFieldValue(rec, fieldName);
-    const prefix = getNamePrefixValue(rec, fieldName);
-    const name = String(rawValue || '').trim();
-    if (!name) return '';
-    return prefix ? `${prefix} ${name}` : name;
-  };
-
-  const insertPrefixColumns = (columns) => {
-    return columns.filter((col) => col.type !== 'prefix');
-  };
-
+  const HIDDEN_BREAKDOWN_COLS = ['totalMale', 'totalFemale', 'totalChildren', 'ministerMale', 'ministerFemale', 'ministerChildren'];
   const listColumns = Array.isArray(tableColumns) && tableColumns.length > 0 ? tableColumns : summaryFields;
-  const filteredListColumns = endpoint === 'event-prep' 
-    ? listColumns.filter(col => col.name !== 'action') 
-    : listColumns.filter(col => !['totalMale', 'totalFemale', 'totalChildren', 'ministerMale', 'ministerFemale', 'ministerChildren'].includes(col.name));
-  const tableColumnsWithPrefix = insertPrefixColumns(filteredListColumns);
+  const tableColumnsWithPrefix = (endpoint === 'event-prep'
+    ? listColumns.filter((c) => c.name !== 'action')
+    : listColumns.filter((c) => !HIDDEN_BREAKDOWN_COLS.includes(c.name))
+  ).filter((c) => c.type !== 'prefix');
 
   const totalPages = Math.max(1, Math.ceil(visibleRecords.length / rowsPerPage));
   const paginatedRecords = useMemo(() => {
     const start = (currentPage - 1) * rowsPerPage;
     return visibleRecords.slice(start, start + rowsPerPage);
   }, [visibleRecords, currentPage, rowsPerPage]);
-
   const pageNumbers = useMemo(() => getPageNumbers(totalPages, currentPage), [totalPages, currentPage]);
 
   const renderCellValue = (rec, col) => {
     const raw = getFieldValue(rec, col.name);
     if (col.type === 'date') return formatTableDate(raw);
     if (col.type === 'time') return formatTableTime(raw);
-    if (col.type === 'checkbox') {
-      return raw ? <span className="badge badge-green">Yes</span> : <span className="badge badge-gray">No</span>;
-    }
+    if (col.type === 'checkbox') return raw ? <span className="badge badge-green">Yes</span> : <span className="badge badge-gray">No</span>;
 
-    // Vision Fasting Prayer: Display comma-separated names
-if (
-  endpoint === 'vision-fasting' &&
-  ['song', 'worship', 'prayer'].includes(col.name.toLowerCase())
-) {
-  if (!raw) return '';
-
-  // New format: plain comma-separated text
-  if (typeof raw === 'string') {
-    try {
-      // Support old JSON records during transition
-      const data = JSON.parse(raw);
-
-      if (Array.isArray(data)) {
-        return data
-          .map((item) => {
-            if (typeof item === 'string') return item.trim();
-
-            if (item && typeof item === 'object') {
-              return String(item.name ?? item.Name ?? '').trim();
-            }
-
-            return '';
-          })
-          .filter(Boolean)
-          .join(', ');
+    if (endpoint === 'vision-fasting' && ['song', 'worship', 'prayer'].includes(col.name.toLowerCase())) {
+      if (!raw) return '';
+      if (typeof raw === 'string') {
+        try {
+          const data = JSON.parse(raw);
+          if (Array.isArray(data)) {
+            return data
+              .map((i) => (typeof i === 'string' ? i.trim() : String(i?.name ?? i?.Name ?? '').trim()))
+              .filter(Boolean)
+              .join(', ');
+          }
+        } catch {
+          return raw.trim();
+        }
       }
-    } catch {
-      // Plain text is already in the required format
-      return raw.trim();
+      return '';
     }
-  }
-
-  return '';
-}
-
-
 
     if (col.name === 'leadBy' || col.name === 'PrayerLeadby') {
       if (!raw) return '—';
       let data = raw;
-      // If it's a string, try to parse it as JSON
       if (typeof raw === 'string') {
-        try {
-          const parsed = JSON.parse(raw);
-          data = parsed;
-        } catch {
-          // If not JSON, use the old format
-          const formatted = formatNameWithPrefix(rec, col.name);
-          return formatted || '—';
-        }
+        try { data = JSON.parse(raw); } catch { return formatNameWithPrefix(rec, col.name) || '—'; }
       }
-      // If it's an array, extract names
-      if (Array.isArray(data)) {
-        const names = data.map(item => typeof item === 'object' ? item.name : item).filter(Boolean);
-        return names.join(', ') || '—';
-      }
-      // Fallback to old format
-      const formatted = formatNameWithPrefix(rec, col.name);
-      return formatted || '—';
+      if (Array.isArray(data)) return data.map((i) => (typeof i === 'object' ? i.name : i)).filter(Boolean).join(', ') || '—';
+      return formatNameWithPrefix(rec, col.name) || '—';
     }
-    if (isNameField(col.name)) {
-      const formatted = formatNameWithPrefix(rec, col.name);
-      return formatted || '—';
-    }
+    if (isNameField(col.name)) return formatNameWithPrefix(rec, col.name) || '—';
     if (col.name === 'assignee') {
       if (endpoint === 'event-prep') {
-        const assignees = normalizeAssigneeList(raw);
-        const actions = normalizeActionList(rec.action);
-        return assignees.map((assignee, idx) => {
-          const action = actions[idx] || '';
-          return `${assignee}: ${action}`;
-        }).join('; ') || '—';
+        const actions = normalizeCommaList(rec.action);
+        return normalizeCommaList(raw).map((a, idx) => `${a}: ${actions[idx] || ''}`).join('; ') || '—';
       }
-      return normalizeAssigneeList(raw).map((s) => String(s || '').trim()).filter(Boolean).join(', ') || '—';
+      return joinTrim(normalizeCommaList(raw)) || '—';
     }
-    if (col.type === 'prefix') {
-      const sourceName = col.source || col.name.replace(/Prefix$/, '');
-      return getNamePrefixValue(rec, sourceName) || '—';
-    }
+    if (col.type === 'prefix') return getNamePrefixValue(rec, col.source || col.name.replace(/Prefix$/, '')) || '—';
     if (col.name === 'serviceNumber' && raw) {
       const s = String(raw);
-      if (/^\d/.test(s)) return s.replace(/\D/g, '') || s;
-      return s.replace(/\s*Service/i, '').trim() || s;
+      return /^\d/.test(s) ? (s.replace(/\D/g, '') || s) : (s.replace(/\s*Service/i, '').trim() || s);
     }
     return raw ?? '—';
   };
 
-  // ── Helpers for multi-value display in view modal ────────────────────────────
+  // ── Form field rendering ────────────────────────────────────────────────────
+  const handleNameChange = (field, val) => {
+    set(field.name, val);
+    set(`${field.name}MemberId`, '');
+    clearError(field.name);
+    const target = { fatherName: [father, form.fatherIsMember], motherName: [mother, form.motherIsMember] }[field.name];
+    if (target && target[1] === true) {
+      if (val.trim().length >= 0) target[0].search(val.trim());
+      else target[0].clear();
+    }
+  };
 
-  const isSongMulti = (field) => field.name === 'song' && (endpoint === 'funeral' || endpoint === 'special-meeting' || endpoint === 'sunday-mount' || endpoint === 'service' || endpoint === 'vision-fasting');
-  const isWorshipMulti = (field) => field.name === 'worship' && (endpoint === 'funeral' || endpoint === 'special-meeting' || endpoint === 'sunday-mount' || endpoint === 'vision-fasting');
-  const isLeadByMulti = (field) => (field.name === 'leadBy' || field.name === 'PrayerLeadby') && field.multi === true && field.memberOrNot === true;
-  const isFastingRoleMulti = (field) => endpoint === 'vision-fasting' && ['song', 'worship', 'prayer'].includes(field.name) &&  field.multi === true &&   field.memberOrNot === true;
-  // ── Reusable autocomplete dropdown ───────────────────────────────────────────
+  const nameInputProps = (field) => ({
+    nameValue: form[field.name] || '',
+    prefixValue: form[`${field.name}Prefix`] || '',
+    onNameChange: (val) => handleNameChange(field, val),
+    onPrefixChange: (val) => set(`${field.name}Prefix`, val),
+    error: formErrors[field.name],
+    disabled: false,
+  });
 
-  const AutocompleteDropdown = ({ suggestions, onSelect }) => (
-    <div
-      style={{
-        position: 'absolute',
-        top: '100%',
-        left: 0,
-        right: 0,
-        zIndex: 30,
-        background: 'white',
-        border: '1px solid #e2e8f0',
-        borderRadius: 8,
-        marginTop: 6,
-        maxHeight: 240,
-        overflow: 'auto',
-        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)',
-      }}
-    >
-      {suggestions.map((m) => (
-        <div
-          key={m.id}
-          onMouseDown={(e) => { e.preventDefault(); onSelect(m); }}
-          style={{
-            padding: '12px 14px',
-            cursor: 'pointer',
-            borderBottom: '1px solid #f1f5f9',
-            backgroundColor: 'white',
+  // Groom / Bride card (marriage)
+  const renderMarriagePerson = (who) => {
+    const sug = who === 'groom' ? groom : bride;
+    const isMember = form[`${who}IsMember`] ?? true;
+    const outer = { display: 'flex', alignItems: 'center', gap: 50, whiteSpace: 'nowrap', flexShrink: 0 };
+    return (
+      <div>
+      <div style={outer}>
+        <MemberNameCard
+          cardStyle={{ ...S.card, display: 'grid', gap: 10 }}
+          radioProps={{
+            name: `${who}_member`,
+            isMember,
+            whiteSpace: undefined,
+            onChange: (val) => {
+              set(`${who}IsMember`, val);
+              if (!val) { set(`${who}MemberId`, null); sug.clear(); }
+            },
           }}
-          onMouseOver={(e) => e.currentTarget.style.backgroundColor = '#f8fafc'}
-          onMouseOut={(e) => e.currentTarget.style.backgroundColor = 'white'}
-        >
-          <div style={{ fontWeight: 600, color: '#1e293b' }}>{m.name}</div>
-          <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{m.memberId}</div>
-        </div>
-      ))}
-    </div>
+          prefixValue={form[`${who}Prefix`]}
+          onPrefixChange={(val) => set(`${who}Prefix`, val)}
+          nameValue={form[`${who}Name`]}
+          placeholder={`Enter ${who} name`}
+onNameChange={(val) => {
+  clearError(`${who}Name`);
+  set(`${who}Name`, val);
+  set(`${who}MemberId`, null);
+  if (isMember && val.trim()) sug.search(val);
+  else sug.clear();
+}}
+          dropdown={sug.show && isMember && sug.list.length > 0 && (
+            <SuggestionList
+              items={sug.list}
+              onPick={(m) => {
+                set(`${who}Name`, m.name);
+                set(`${who}MemberId`, m.id);
+                set(`${who}IsMember`, true);
+                sug.clear();
+              }}
+            />
+          )}
+        />
+      </div>
+          <ErrorText msg={formErrors[`${who}Name`]} />
+  </div>
+
+    );
+  };
+
+  // Baptism / Funeral "name" card
+  const renderBaptismFuneralName = (isFuneral) => (
+    <>
+      {isFuneral && (
+        <label style={{ display: 'block', fontWeight: 600, marginBottom: 5, marginTop: -15, marginLeft: 10, color: '#43474C' }}>Name</label>
+      )}
+      <MemberNameCard
+        cardStyle={isFuneral
+          ? { border: '1px solid #e2e8f0', borderRadius: 8, padding: 16, backgroundColor: '#f8fafc' }
+          : { border: '1px solid #ccc', borderRadius: '6px', padding: '14px', width: '100%', backgroundColor: '#f8fafc', boxSizing: 'border-box' }}
+        radioProps={{
+          name: 'baptism_member',
+          isMember: form.isMember,
+          className: RADIO_CLASS,
+          style: { marginBottom: 14 },
+          onChange: (val) => {
+            set('isMember', val);
+            if (!val) member.clear();
+          },
+        }}
+        prefixValue={form.namePrefix}
+        onPrefixChange={(val) => set('namePrefix', val)}
+        nameValue={form.name}
+        placeholder="Enter name"
+        inputStyle={{ width: '100%', padding: 10, border: 'none', borderRadius: 5, backgroundColor: '#eef2f5', boxSizing: 'border-box' }}
+onNameChange={(val) => {
+  clearError('name');
+  set('name', val);
+  if (form.isMember === true && val.trim().length >= 0) member.search(val);
+  else member.clear();
+}}
+        dropdown={form.isMember === true && member.visible && (
+          <SuggestionList items={member.list} onPick={(m) => { set('name', m.name || ''); member.clear(); }} />
+        )}
+      />
+          <ErrorText msg={formErrors.name} />
+    </>
   );
 
-  // ── Render ────────────────────────────────────────────────────────────────────
+  const renderOfferingName = (field) => (
+    <>
+      <label style={{ display: 'block', color: '#43474C', fontWeight: 600 }}>
+        {field.label}{field.required && <span style={{ color: '#43474C' }}> *</span>}
+      </label>
+      <MemberNameCard
+        cardStyle={{ ...S.card, display: 'grid', gap: 10 }}
+        radioProps={{
+          name: 'offering_member',
+          isMember: form.isMember,
+          gap: 30,
+          onChange: (val) => {
+            set('isMember', val);
+            if (!val) { set('memberId', ''); member.clear(); }
+          },
+        }}
+        prefixValue={form.memberPrefix}
+        prefixWidth={100}
+        onPrefixChange={(val) => set('memberPrefix', val)}
+        nameValue={form.memberName}
+        placeholder="Enter name"
+        inputStyle={{ ...S.input8, boxSizing: 'border-box' }}
+        onNameFocus={() => { if (form.isMember === true) member.search(form.memberName || ''); }}
+        onNameChange={(val) => {
+          set('memberName', val);
+          if (form.memberId) set('memberId', '');
+          if (form.isMember === true && val.trim().length >= 0) member.search(val);
+          else member.clear();
+        }}
+        dropdown={form.isMember === true && member.visible && (
+          <AutocompleteDropdown
+            suggestions={member.list}
+            onSelect={(m) => {
+              set('memberName', m.name || '');
+              set('memberId', m.id);
+              set('isMember', true);
+              member.clear();
+            }}
+          />
+        )}
+      />
+    </>
+  );
 
+  // Father / Mother card
+  const renderParentName = (field) => {
+    const isFather = field.name === 'fatherName';
+    const memberKey = isFather ? 'fatherIsMember' : 'motherIsMember';
+    const sug = isFather ? father : mother;
+    return (
+      <>
+        <label style={{ display: 'block', color: '#43474C', marginBottom: '8px' }}>
+          {field.label}{field.required && <span style={{ color: '#43474C' }}> *</span>}
+        </label>
+        <div style={{ border: '1px solid #ccc', borderRadius: '6px', padding: '14px', width: '100%', backgroundColor: '#f8fafc', boxSizing: 'border-box' }}>
+          <MemberRadios
+            name={`${field.name}Membership`}
+            isMember={form[memberKey]}
+            gap={40}
+            labelGap={6}
+            style={{ marginBottom: '14px' }}
+            onChange={(val) => {
+              set(memberKey, val);
+              set(`${field.name}MemberId`, '');
+              if (!val) sug.clear();
+            }}
+          />
+          <div style={{ position: 'relative' }}>
+            <NameInputWithPrefix label="" {...nameInputProps(field)} restrictFn={restrictToLettersOnly} placeholderText="Enter name" />
+            {form[memberKey] === true && sug.visible && (
+              <AutocompleteDropdown
+                suggestions={sug.list}
+                onSelect={(m) => {
+                  set(field.name, m.name || '');
+                  set(`${field.name}MemberId`, m.id);
+                  sug.setShow(false);
+                }}
+              />
+            )}
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  // event-prep: paired assignee + action cards
+  const renderEventPrepAssignees = () => {
+    const assignees = normalizeCommaList(form.assignee);
+    const actions = normalizeCommaList(form.action);
+    const sync = (a, b) => { set('assignee', a.length ? a : ['']); set('action', b.length ? b : ['']); };
+    return (
+      <div style={{ display: 'grid', gap: 12}}>
+        {assignees.map((v, idx) => (
+          <div key={idx} style={{ border: '1px solid #f0f0e2', borderRadius: '8px', padding: '12px', backgroundColor: '#f8fafc' }}>
+            <div style={{ display: 'grid', gap: 8 }}>
+              <div>
+                <label style={S.smallLabel}>Assignee {idx + 1}</label>
+                <input
+                  type="text"
+                  value={v || ''}
+                  placeholder="Enter assignee name"
+                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
+                  onChange={(e) => { const next = assignees.slice(); next[idx] = restrictToLettersOnly(e.target.value); set('assignee', next); }}
+                />
+              </div>
+              <div>
+                <label style={S.smallLabel}>Action / Task {idx + 1}</label>
+                <textarea
+                  value={actions[idx] || ''}
+                  placeholder="Enter action/task"
+                  rows={2}
+                  style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', resize: 'vertical' }}
+                  onChange={(e) => { const next = actions.slice(); next[idx] = e.target.value; set('action', next); }}
+                />
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: '8px', justifyContent: 'flex-end' }}>
+              <button type="button" className="btn btn-outline btn-sm" style={S.listBtn} onClick={() => sync([...assignees, ''], [...actions, ''])}>+</button>
+              {assignees.length > 1 && (
+                <button type="button" className="btn btn-outline btn-sm" style={S.listBtn}
+                  onClick={() => sync(assignees.filter((_, i) => i !== idx), actions.filter((_, i) => i !== idx))}>−</button>
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderField = (field) => {
+    const { name } = field;
+    const value = form[name];
+    const onValue = (val) => { set(name, val); clearError(name); };
+    const err = <ErrorText msg={formErrors[name]} />;
+    const roleProps = { field, suggest: roleSuggest, active: activeRole, setActive: setActiveRole };
+
+    // Multi-value / special editors
+    if (isFastingRoleMulti(field)) return ( <> <RoleListField {...roleProps} fasting items={normalizeRoleList(value)} onChange={(next) => { set(name, next); clearError(name); }} />
+    {err}
+  </>
+);
+if (isLeadByMulti(field)) return ( <> <RoleListField {...roleProps} items={normalizeRoleList(value)} onChange={(next) => { set(name, next); clearError(name); }} /> {err} </>
+);    if (name === 'points' && endpoint === 'watchman-prayer') {
+      return <MultiInput values={normalizePointsList(value)} onChange={(next) => set(name, next)} placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`} />;
+    }
+    if (name === 'assignee' && endpoint === 'event-prep') return renderEventPrepAssignees();
+    if (isSongMulti(field)) {
+      return <MultiInput values={normalizeNameList(form.song)} onChange={(next) => set('song', next)} placeholder={field.placeholder || 'Enter song name'} addTitle="Add another song" removeTitle="Remove" />;
+    }
+    if (isWorshipMulti(field)) {
+      return <MultiInput values={normalizeNameList(form.worship)} onChange={(next) => set('worship', next)} placeholder={field.placeholder || 'Enter worship leader name'} transform={toTitleCase} addTitle="Add another worship" removeTitle="Remove" />;
+    }
+    if (name === 'songAndWorship' && endpoint === 'service') {
+      return <MultiInput values={normalizeNameList(form.songAndWorship)} onChange={(next) => set('songAndWorship', next)} placeholder={field.placeholder || 'Enter song & worship'} addTitle="Add" removeTitle="Remove" removeLabel="-" />;
+    }
+    if (field.type === 'textarea' && name === 'action') {
+      if (endpoint === 'event-prep') return null; // rendered together with assignee
+      return (
+        <MultiInput
+          textarea
+          values={normalizeCommaList(form.action)}
+          placeholder={field.placeholder || 'Enter action/task'}
+          onChange={onValue}
+          onAdd={() => { set('action', [...normalizeCommaList(form.action), '']); set('assignee', [...normalizeCommaList(form.assignee), '']); }}
+          onRemove={(idx) => {
+            const a = normalizeCommaList(form.action).filter((_, i) => i !== idx);
+            const b = normalizeCommaList(form.assignee).filter((_, i) => i !== idx);
+            set('action', a.length ? a : ['']);
+            set('assignee', b.length ? b : ['']);
+          }}
+        />
+      );
+    }
+    if (field.type === 'textarea') {
+      return (<><textarea name={name} value={value || ''}maxLength={field.maxLength} onChange={(e) => onValue(e.target.value)} placeholder={field.placeholder || 'Enter text'} rows={3} />{err}</>);
+
+    }
+
+    // Member-aware name cards
+    if (endpoint === 'offerings' && name === 'name') return renderOfferingName(field);
+    if (endpoint === 'marriage' && name === 'groomName') return renderMarriagePerson('groom');
+    if (endpoint === 'marriage' && name === 'brideName') return renderMarriagePerson('bride');
+
+    // Basic input types
+    if (field.type === 'select') {
+      return (<>
+          <select
+            name={name}
+            value={value || ''}
+            onChange={(e) => {
+              const val = e.target.value;
+              onValue(val);
+              if (endpoint === 'offerings' && name === 'offeringType' && val === 'Box Offering') {
+                set('isMember', false); set('memberName', ''); set('memberId', ''); set('memberPrefix', '');
+                member.setShow(false);
+              }
+            }}
+          >
+            <option value="">— Select —</option>
+            {field.options.map((opt) => <option key={opt.value ?? opt} value={opt.value ?? opt}>{opt.label ?? opt}</option>)}
+          </select>
+          {err}
+        </>
+      );
+    }
+    if (field.type === 'checkbox') {
+      return (
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer', marginTop: 4 }}>
+          <input
+            type="checkbox"
+            checked={!!value}
+            style={{ width: 16, height: 16 }}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              set(name, checked);
+              if (endpoint === 'offerings' && name === 'isMember' && !checked) {
+                if (form.memberId) set('memberId', '');
+                member.setShow(false);
+              }
+            }}
+          />
+          {field.checkLabel || field.label}
+        </label>
+      );
+    }
+    if (field.type === 'number') {
+      return (
+        <>
+          <input
+            name={name}
+            type="number"
+            value={value !== undefined && value !== null ? value : '0'}
+            onChange={(e) => {
+              if (field.maxLength && e.target.value.length > field.maxLength) e.target.value = e.target.value.slice(0, field.maxLength);
+              onValue(e.target.value);
+            }}
+            onKeyDown={(e) => { if (['+', '-', '*', '/', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
+            min={field.min !== undefined ? field.min : 0}
+            max={field.max}
+            step={field.step}
+            maxLength={field.maxLength}
+            placeholder={field.placeholder || 'Enter number'}
+          />
+          {err}
+        </>
+      );
+    }
+    if (field.type === 'time') {
+      return <input name={name} type="time" value={value || ''} onChange={(e) => set(name, e.target.value)} placeholder={field.placeholder || 'Select time'} />;
+    }
+    if (field.type === 'date') {
+      return (<><DatePicker name={name} label={field.label} value={value || ''} onChange={onValue} required={field.required} />{err}</>);
+    }
+    if (field.type === 'file') {
+      return (
+        <div>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            {value && (
+              <img
+                src={value}
+                alt={field.label}
+                style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 4, border: '1px solid #e5e7eb' }}
+                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+              />
+            )}
+            <input
+              type="file"
+              accept={endpoint === 'marriage' ? 'image/png,image/jpeg,image/jpg' : (field.accept || '*/*')}
+              disabled={!!uploadingFields[name]}
+              style={{ flex: 1 }}
+              onChange={(e) => {
+                const file = e.target.files[0];
+                if (file) { setFileErrors({ ...fileErrors, [name]: '' }); handleFileUpload(name, file); }
+                e.target.value = ''; // allow re-selecting the same filename
+              }}
+            />
+            {uploadingFields[name] && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Uploading...</span>}
+            {value && (
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => handleViewFile(value)} title="View uploaded file">
+                <Icon name="view" alt="View" />
+                View
+              </button>
+            )}
+          </div>
+          {IMAGE_ONLY_ENDPOINTS.includes(endpoint) && <p style={{ color: '#6b7280', fontSize: '11px', margin: '4px 0 0 0' }}>Only image files (PNG, JPEG, JPG) allowed. Maximum size: 5MB</p>}
+          <ErrorText msg={fileErrors[name]} />
+        </div>
+      );
+    }
+
+    // Name cards (after basic types, same order as before)
+    if ((endpoint === 'baptism' || endpoint === 'funeral') && name === 'name') return renderBaptismFuneralName(endpoint === 'funeral');
+    if (field.memberOrNot) return renderParentName(field);
+    if (isNameField(name)) {
+      return (
+        <NameInputWithPrefix
+          label={field.label}
+          required={field.required}
+          {...nameInputProps(field)}
+          restrictFn={LETTER_ONLY_FIELDS.has(name) ? restrictToLettersOnly : undefined}
+          placeholderText={field.placeholder || 'Enter name'}
+          titleOptions={name === 'babyName' ? [{ value: '', label: '-Select-' }, { value: 'Mr', label: 'Mr' }, { value: 'Ms', label: 'Ms' }] : undefined}
+        />
+      );
+    }
+
+    // Default text input
+    return (
+      <>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <input
+            type={field.type || 'text'}
+            value={value || ''}
+            onChange={(e) => onValue(e.target.value)}
+            placeholder={field.placeholder || 'Enter text'}
+            pattern={field.pattern || undefined}
+            maxLength={field.pattern === '^[0-9]{10}$' ? 10 : name === 'aadharNumber' ? 12 : field.maxLength || undefined}
+            style={{ flex: 1 }}
+          />
+          {name === 'biblePortion' && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => openBibleFetcher(name)} title="Fetch Bible Verse" style={S.listBtn}>📖</button>
+          )}
+        </div>
+        {err}
+      </>
+    );
+  };
+
+  // ── View modal rendering ────────────────────────────────────────────────────
+  const renderViewValue = (field) => {
+    const val = getFieldValue(selectedRecord, field.name);
+
+    if (isLeadByMulti(field)) {
+      const list = normalizeRoleList(val);
+      return list.map((item, idx) => (
+        <div key={idx} style={{ marginBottom: idx < list.length - 1 ? '4px' : '0' }}>
+          {typeof item === 'object' ? `${item.name || ''}${item.isMember ? ' (Member)' : ''}` : item || ''}
+        </div>
+      ));
+    }
+    if (field.type === 'date') return val ? new Date(val).toLocaleDateString('en-IN') : '—';
+    if (field.type === 'time') return formatTableTime(val) || '—';
+    if (field.type === 'checkbox') return val ? 'Yes' : 'No';
+    if (endpoint === 'event-prep' || field.type === 'select') return formatViewValue(val);
+
+    if (field.type === 'file') {
+      if (!val) return '—';
+      return endpoint === 'marriage' ? (
+        <img
+          src={val}
+          alt={field.label}
+          style={{ maxWidth: '100px', maxHeight: '100px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #e5e7eb', cursor: 'pointer' }}
+          onClick={() => handleViewFile(val)}
+          onError={(e) => { e.currentTarget.style.display = 'none'; }}
+        />
+      ) : (
+        <button className="btn btn-outline btn-sm" onClick={() => handleViewFile(val)} style={{ marginTop: 0, padding: '2px 8px', fontSize: '12px' }}>
+          <Icon name="view" alt="View" />
+          View Photo
+        </button>
+      );
+    }
+    if (field.name === 'leadBy' || isNameField(field.name)) return formatViewValue(formatNameWithPrefix(selectedRecord, field.name));
+    if (field.name === 'assignee') return formatViewValue(joinTrim(normalizeCommaList(val)));
+    if (isSongMulti(field) || isWorshipMulti(field)) return formatViewValue(joinTrim(normalizeNameList(val)));
+    return formatViewValue(val);
+  };
+
+  // ── Filter modal bits ───────────────────────────────────────────────────────
+  const chipLabel = (k) =>
+    ({ startDate: 'Start', endDate: 'End', minAmount: 'Min Amt', maxAmount: 'Max Amt' })[k] || fields.find((f) => f.name === k)?.label || k;
+
+  const dateIcon = <i className="bi bi-calendar3" style={S.filterIcon} />;
+  const hashIcon = <i className="bi bi-hash" style={S.filterIcon} />;
+
+  const ActionButtons = () => (
+    <>
+      <button type="button" className={tableStyles.btnAdd} onClick={openNew}>+ Add New</button>
+      <button type="button" className={tableStyles.btnExport} onClick={exportToExcel} disabled={loading || visibleRecords.length === 0} title="Export to Excel">
+        <Icon name="export" alt="Export" />
+        Export Excel
+      </button>
+    </>
+  );
+
+  // ── Render ──────────────────────────────────────────────────────────────────
   return (
     <div>
-      {loading && <LoadingOverlay message="Loading records…" />}
+
       {!hidePageHeader && (
         <div className={tableStyles.header}>
           <div>
             <h1 className={tableStyles.title}>{title}</h1>
             <p className={tableStyles.subtitle}>{visibleRecords.length} records</p>
           </div>
-          <div className={tableStyles.headerActions}>
-            <button type="button" className={tableStyles.btnAdd} onClick={openNew}>
-              + Add New
-            </button>
-            <button
-              type="button"
-              className={tableStyles.btnExport}
-              onClick={exportToExcel}
-              disabled={loading || visibleRecords.length === 0}
-              title="Export to Excel"
-            >
-              <img src='\images\export.png' alt="Export" />
-              Export Excel
-            </button>
-          </div>
+          <div className={tableStyles.headerActions}><ActionButtons /></div>
         </div>
       )}
 
       {embedded && (
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12, gap: 10 }}>
-          <button type="button" className={tableStyles.btnAdd} onClick={openNew}>
-            + Add New
-          </button>
-          <button
-            type="button"
-            className={tableStyles.btnExport}
-            onClick={exportToExcel}
-            disabled={loading || visibleRecords.length === 0}
-          >
-            <img src='\images\export.png' alt="Export" />
-            Export Excel
-          </button>
-        </div>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 12, gap: 10 }}><ActionButtons /></div>
       )}
 
       {showFilters && (
@@ -2046,14 +1900,10 @@ if (
                 <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Month</label>
                 <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)}>
                   <option value="">All</option>
-                  {offeringsMonthOptions.map((m) => (
-                    <option key={m} value={m}>{m}</option>
-                  ))}
+                  {offeringsMonthOptions.map((m) => <option key={m} value={m}>{m}</option>)}
                 </select>
               </div>
-              <div style={{ marginLeft: 'auto', fontWeight: 600 }}>
-                Total Amount: {offeringsMonthTotal.toFixed(2)}
-              </div>
+              <div style={{ marginLeft: 'auto', fontWeight: 600 }}>Total Amount: {offeringsMonthTotal.toFixed(2)}</div>
             </div>
           )}
 
@@ -2066,29 +1916,21 @@ if (
                   <option value="month">Monthly</option>
                 </select>
               </div>
-
               {baptismRange === 'month' && (
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <label style={{ fontSize: 13, color: 'var(--text-muted)' }}>Month</label>
                   <select value={baptismMonth} onChange={(e) => setBaptismMonth(e.target.value)}>
                     <option value="">Select</option>
-                    {baptismMonthOptions.map((m) => (
-                      <option key={m} value={m}>{m}</option>
-                    ))}
+                    {baptismMonthOptions.map((m) => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </div>
               )}
-
-              <div style={{ marginLeft: 'auto', fontWeight: 600 }}>
-                Total: {visibleRecords.length}
-              </div>
+              <div style={{ marginLeft: 'auto', fontWeight: 600 }}>Total: {visibleRecords.length}</div>
             </div>
           )}
 
           {endpoint !== 'offerings' && endpoint !== 'baptism' && (
-            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
-              No filters available.
-            </div>
+            <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No filters available.</div>
           )}
         </div>
       )}
@@ -2108,994 +1950,42 @@ if (
               <div className="form-grid form-grid-2">
                 {fields.map((field, i) => {
                   if (field.type === 'section') {
-                    if (field.label === 'Attendance') return null;
-                    return <div key={i} className="form-section-title">{field.label}</div>;
+                    return field.label === 'Attendance' ? null : <div key={i} className="form-section-title">{field.label}</div>;
                   }
-
                   if (isAttendanceField(field.name)) return null;
-
                   if (endpoint === 'offerings' && form.offeringType === 'Box Offering' && (field.name === 'isMember' || field.name === 'memberName')) return null;
+                  if (field.conditional && field.conditional.field === 'offeringType' && field.conditional.value === 'Other' && form.offeringType !== 'Other') return null;
 
-                  if (field.conditional && field.conditional.field === 'offeringType' && field.conditional.value === 'Other') {
-                    if (form.offeringType !== 'Other') return null;
-                  }
+                  const showLabel = !isNameField(field.name)
+                    && !(endpoint === 'event-prep' && (field.name === 'assignee' || field.name === 'action'))
+                    && field.type !== 'date';
 
                   return (
-                    <div
-                      key={field.name}
-                      className="form-group"
-                      style={field.fullWidth ? { gridColumn: '1/-1' } : {}}
-                    >
-                      {!isNameField(field.name) && !(endpoint === 'event-prep' && (field.name === 'assignee' || field.name === 'action')) && field.type !== 'date' && <label>{field.label}{field.required && ' *'}</label>}
-
-{isFastingRoleMulti(field) ? (
-  <div style={{ display: 'grid', gap: 12 }}>
-    {(normalizeFastingRoleList(form[field.name]).length > 0
-      ? normalizeFastingRoleList(form[field.name])
-      : [{ name: '', isMember: true, memberId: null, prefix: '' }]
-    ).map((v, idx) => (
-      <div
-        key={idx}
-        style={{
-          border: '1px solid #e2e8f0',
-          borderRadius: 8,
-          padding: 12,
-          backgroundColor: '#f8fafc',
-          display: 'grid',
-          gap: 10,
-        }}
-      >
-        {/* Member / Not Member */}
-{/* Member / Not Member */}
-<div
-style={{
-  display: 'flex',
-  alignItems: 'center',
-  gap: 50,
-  whiteSpace: 'nowrap',
-  flexShrink: 0,
-}}
->      
-    <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <input
-              type="radio"
-              className="fasting-role-radio focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
-              name={`${field.name}_member_${idx}`}
-              checked={v.isMember === true}
-              onChange={() => {
-                const next = normalizeFastingRoleList(form[field.name]).slice();
-                next[idx] = { ...v, isMember: true };
-                set(field.name, next);
-              }}
-            />
-            Member
-          </label>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-            <input
-              type="radio"
-              className="fasting-role-radio focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
-              name={`${field.name}_member_${idx}`}
-              checked={v.isMember === false}
-              onChange={() => {
-                const next = normalizeFastingRoleList(form[field.name]).slice();
-                next[idx] = {
-                  ...v,
-                  isMember: false,
-                  memberId: null,
-                };
-                set(field.name, next);
-                setShowFastingMemberSuggestions(false);
-              }}
-            />
-            Not Member
-          </label>
-        </div>
-
-        {/* Title and Name */}
-        <div style={{ display: 'flex', gap: 8 }}>
-          <select
-            value={v.prefix || ''}
-            onChange={(e) => {
-              const next = normalizeFastingRoleList(form[field.name]).slice();
-              next[idx] = { ...v, prefix: e.target.value };
-              set(field.name, next);
-            }}
-            style={{
-              width: 100,
-              padding: 8,
-              border: '1px solid #ccc',
-              borderRadius: 4,
-            }}
-          >
-            <option value="">Select</option>
-            <option value="Mr">Mr</option>
-            <option value="Mrs">Mrs</option>
-            <option value="Ms">Ms</option>
-          </select>
-
-          <div style={{ flex: 1, position: 'relative' }}>
-            <input
-              type="text"
-              value={v.name || ''}
-              placeholder={`Enter ${field.label.toLowerCase()} name`}
-              onChange={(e) => {
-                const next = normalizeFastingRoleList(form[field.name]).slice();
-
-                next[idx] = {
-                  ...v,
-                  name: e.target.value,
-                  memberId: null,
-                };
-
-                set(field.name, next);
-
-                if (v.isMember && e.target.value.trim()) {
-                  setActiveFastingTarget(`${field.name}_${idx}`);
-
-                  fetchMemberSuggestions({
-                    q: e.target.value,
-                    setter: setFastingMemberSuggestions,
-                    showSetter: setShowFastingMemberSuggestions,
-                  });
-                } else {
-                  setShowFastingMemberSuggestions(false);
-                }
-              }}
-              onFocus={() => {
-                if (v.isMember && v.name) {
-                  setActiveFastingTarget(`${field.name}_${idx}`);
-                  fetchMemberSuggestions({
-                    q: v.name,
-                    setter: setFastingMemberSuggestions,
-                    showSetter: setShowFastingMemberSuggestions,
-                  });
-                }
-              }}
-              style={{
-                width: '100%',
-                padding: 8,
-                border: '1px solid #ccc',
-                borderRadius: 4,
-              }}
-            />
-
-            {showFastingMemberSuggestions &&
-              activeFastingTarget === `${field.name}_${idx}` &&
-              v.isMember &&
-              fastingMemberSuggestions.length > 0 && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    zIndex: 1000,
-                    background: '#fff',
-                    border: '1px solid #ddd',
-                    borderRadius: 4,
-                    maxHeight: 180,
-                    overflowY: 'auto',
-                    boxShadow: '0 4px 8px rgba(0,0,0,0.1)',
-                  }}
-                >
-                  {fastingMemberSuggestions.map((member) => (
-                    
-<div
-    key={member.id}
-  onClick={() => {
-   const next = normalizeFastingRoleList(form[field.name]).slice();
-
-  next[idx] = {
-    ...v,
-    name: member.name,
-    isMember: true,
-    memberId: member.id,
-  };
-
-  set(field.name, next);
-  setShowFastingMemberSuggestions(false);
-}}
-  style={{
-    padding: '12px 16px',
-    cursor: 'pointer',
-    borderBottom: '1px solid #e5e7eb',
-  }}
->
-  <div
-    style={{
-      fontWeight: 700,
-      textTransform: 'capitalize',
-    }}
-  >
-    {member.name}
-  </div>
-    
-  <div
-    style={{
-      fontSize: 13,
-      color: '#64748b',
-      marginTop: 3,
-    }}
-  >
-    {member.memberId}
-  </div>
-</div>
-                  ))}
-                </div>
-              )}
-          </div>
-        </div>
-
-        {/* Add and Remove */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-          <button
-            type="button"
-            className="btn btn-outline btn-sm"
-            onClick={() => {
-              const next = normalizeFastingRoleList(form[field.name]).slice();
-              next.push({
-                name: '',
-                isMember: true,
-                memberId: null,
-                prefix: '',
-              });
-              set(field.name, next);
-            }}
-          >
-            +
-          </button>
-
-          {normalizeFastingRoleList(form[field.name]).length > 1 && (
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => {
-                const next = normalizeFastingRoleList(form[field.name]).slice();
-                next.splice(idx, 1);
-                set(field.name, next);
-                setShowFastingMemberSuggestions(false);
-              }}
-            >
-              −
-            </button>
-          )}
-        </div>
-      </div>
-    ))}
-  </div>
-
-  
-) 
-: isLeadByMulti(field) ? (
-  <div style={{ display: 'grid', gap: 12 }}>
-    {normalizeLeadByList(form[field.name]).map((v, idx) => (
-      <div
-        key={idx}
-        style={{
-          border: '1px solid #e2e8f0',
-          borderRadius: 8,
-          padding: 12,
-          backgroundColor: '#f8fafc',
-        }}
-      >
-        {/* First row: Member / Not Member */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 50,
-            marginBottom: 12,
-            fontSize: 13,
-          }}
-        >
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <input
-              type="radio"
-              className="fasting-role-radio focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
-              name={`${field.name}_member_${idx}`}
-              checked={v.isMember === true}
-              onChange={() => {
-                const next = normalizeLeadByList(form[field.name]).slice();
-                next[idx] = { ...v, isMember: true };
-                set(field.name, next);
-              }}
-            />
-            Member
-          </label>
-
-          <label style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <input
-              type="radio"
-              className="fasting-role-radio focus:outline-none focus:ring-0 focus-visible:outline-none focus-visible:ring-0"
-              name={`${field.name}_member_${idx}`}
-              checked={v.isMember === false}
-              onChange={() => {
-                const next = normalizeLeadByList(form[field.name]).slice();
-                next[idx] = {
-                  ...v,
-                  isMember: false,
-                  memberId: null,
-                };
-                set(field.name, next);
-              }}
-            />
-            Not Member
-          </label>
-        </div>
-
-        {/* Second row: Title and Name */}
-        <div style={{ display: 'flex', gap: 8 }}>
-          <select
-            value={v.prefix || ''}
-            onChange={(e) => {
-              const next = normalizeLeadByList(form[field.name]).slice();
-              next[idx] = { ...v, prefix: e.target.value };
-              set(field.name, next);
-            }}
-            style={{
-              width: 100,
-              padding: 8,
-              border: '1px solid #ccc',
-              borderRadius: 4,
-            }}
-          >
-            <option value="">Select</option>
-            <option value="Mr">Mr</option>
-            <option value="Mrs">Mrs</option>
-            <option value="Ms">Ms</option>
-          </select>
-
-          <div style={{ flex: 1, position: 'relative' }}>
-            <input
-              type="text"
-              value={v.name || ''}
-              placeholder={`Enter ${field.label.toLowerCase()} name`}
-              onChange={(e) => {
-                const next = normalizeLeadByList(form[field.name]).slice();
-
-                next[idx] = {
-                  ...v,
-                  name: e.target.value,
-                  memberId: null,
-                };
-
-                set(field.name, next);
-
-                if (v.isMember && e.target.value.trim()) {
-                  setActiveLeadByIndex(idx);
-                  fetchMemberSuggestions({
-                    q: e.target.value,
-                    setter: setLeadByMemberSuggestions,
-                    showSetter: setShowLeadByMemberSuggestions,
-                  });
-                } else {
-                  setShowLeadByMemberSuggestions(false);
-                }
-              }}
-              onFocus={() => {
-                if (v.isMember && v.name) {
-                  setActiveLeadByIndex(idx);
-                  fetchMemberSuggestions({
-                    q: v.name,
-                    setter: setLeadByMemberSuggestions,
-                    showSetter: setShowLeadByMemberSuggestions,
-                  });
-                }
-              }}
-              style={{
-                width: '100%',
-                padding: 8,
-                border: '1px solid #ccc',
-                borderRadius: 4,
-              }}
-            />
-
-            {showLeadByMemberSuggestions &&
-              activeLeadByIndex === idx &&
-              v.isMember &&
-              leadByMemberSuggestions.length > 0 && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    top: '100%',
-                    left: 0,
-                    right: 0,
-                    zIndex: 1000,
-                    background: '#fff',
-                    border: '1px solid #ddd',
-                    borderRadius: 4,
-                    maxHeight: 180,
-                    overflowY: 'auto',
-                  }}
-                >
-                  {leadByMemberSuggestions.map((member) => (
-                    <div
-                      key={member.id}
-                      onMouseDown={(e) => e.preventDefault()}
-                      onClick={() => {
-                        const next = normalizeLeadByList(form[field.name]).slice();
-
-                        next[idx] = {
-                          ...v,
-                          name: member.name,
-                          isMember: true,
-                          memberId: member.id,
-                        };
-
-                        set(field.name, next);
-                        setShowLeadByMemberSuggestions(false);
-                        setActiveLeadByIndex(null);
-                      }}
-                      style={{
-                        padding: '12px 16px',
-                        cursor: 'pointer',
-                        borderBottom: '1px solid #e5e7eb',
-                      }}
-                    >
-                      {member.name}
-                    </div>
-                  ))}
-                </div>
-              )}
-          </div>
-        </div>
-
-        {/* Third row: Add / Remove */}
-        <div
-          style={{
-            display: 'flex',
-            gap: 8,
-            justifyContent: 'flex-end',
-            marginTop: 10,
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              const next = normalizeLeadByList(form[field.name]).slice();
-              next.push({
-                name: '',
-                isMember: false,
-                memberId: null,
-                prefix: '',
-              });
-              set(field.name, next);
-            }}
-          >
-            +
-          </button>
-
-          {normalizeLeadByList(form[field.name]).length > 1 && (
-            <button
-              type="button"
-              onClick={() => {
-                const next = normalizeLeadByList(form[field.name]).slice();
-                next.splice(idx, 1);
-                set(field.name, next);
-              }}
-            >
-              −
-            </button>
-          )}
-        </div>
-      </div>
-    ))}
-  </div>
-)
- : (field.name === 'prayer' || field.name === 'points') && endpoint === 'watchman-prayer' ? (
-                        <div style={{ display: 'grid', gap: 200 }}>
-                          {(normalizeLeadByList(form[field.name]).length > 0 ? normalizeLeadByList(form[field.name]) : ['']).map((v, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <input
-                                type="text"
-                                value={v || ''}
-                                onChange={(e) => { const next = normalizeLeadByList(form[field.name]).slice(); next[idx] = e.target.value; set(field.name, next); }}
-                                placeholder={field.placeholder || `Enter ${field.label.toLowerCase()}`}
-                                style={{ flex: 1 }}
-                              />
-                              <button type="button" className="btn btn-outline btn-sm"
-                                onClick={() => { const next = normalizeLeadByList(form[field.name]).slice(); next.push(''); set(field.name, next); }}
-                                style={{ minWidth: '40px', padding: '6px 15px' }}>+</button>
-                              {normalizeLeadByList(form[field.name]).length > 1 && (
-                                <button type="button" className="btn btn-outline btn-sm"
-                                  onClick={() => { const next = normalizeLeadByList(form[field.name]).slice(); next.splice(idx, 1); set(field.name, next.length ? next : ['']); }}
-                                  style={{ minWidth: '40px', padding: '6px 15px' }}>−</button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                      /* assignee – multi-input (event-prep) */
-                      ) : field.name === 'assignee' && endpoint === 'event-prep' ? (
-                        <div style={{ display: 'grid', gap: 12 }}>
-                          {normalizeAssigneeList(form.assignee).map((v, idx) => (
-                            <div key={idx} style={{ border: '1px solid #e2e8f0', borderRadius: '8px', padding: '12px', backgroundColor: '#f8fafc' }}>
-                              <div style={{ display: 'grid', gap: 8 }}>
-                                <div>
-                                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '4px', display: 'block' }}>
-                                    Assignee {idx + 1}
-                                  </label>
-                                  <input
-                                    type="text"
-                                    value={v || ''}
-                                    onChange={(e) => {
-                                      const next = normalizeAssigneeList(form.assignee).slice();
-                                      next[idx] = restrictToLettersOnly(e.target.value);
-                                      set('assignee', next);
-                                    }}
-                                    placeholder="Enter assignee name"
-                                    style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }}
-                                  />
-                                </div>
-                                <div>
-                                  <label style={{ fontSize: '12px', fontWeight: 600, color: '#64748b', marginBottom: '4px', display: 'block' }}>
-                                    Action / Task {idx + 1}
-                                  </label>
-                                  <textarea
-                                    value={normalizeActionList(form.action)[idx] || ''}
-                                    onChange={(e) => {
-                                      const next = normalizeActionList(form.action).slice();
-                                      next[idx] = e.target.value;
-                                      set('action', next);
-                                    }}
-                                    placeholder="Enter action/task"
-                                    rows={2}
-                                    style={{ width: '100%', padding: '8px', border: '1px solid #ccc', borderRadius: '4px', resize: 'vertical' }}
-                                  />
-                                </div>
-                              </div>
-                              <div style={{ display: 'flex', gap: 8, marginTop: '8px', justifyContent: 'flex-end' }}>
-                                <button type="button" className="btn btn-outline btn-sm"
-                                  onClick={() => {
-                                    const nextAssignee = normalizeAssigneeList(form.assignee).slice();
-                                    const nextAction = normalizeActionList(form.action).slice();
-                                    nextAssignee.push('');
-                                    nextAction.push('');
-                                    set('assignee', nextAssignee);
-                                    set('action', nextAction);
-                                  }}
-                                  style={{ minWidth: '40px', padding: '6px 15px' }}>+</button>
-                                {normalizeAssigneeList(form.assignee).length > 1 && (
-                                  <button type="button" className="btn btn-outline btn-sm"
-                                    onClick={() => {
-                                      const nextAssignee = normalizeAssigneeList(form.assignee).slice();
-                                      const nextAction = normalizeActionList(form.action).slice();
-                                      nextAssignee.splice(idx, 1);
-                                      nextAction.splice(idx, 1);
-                                      set('assignee', nextAssignee.length ? nextAssignee : ['']);
-                                      set('action', nextAction.length ? nextAction : ['']);
-                                    }}
-                                    style={{ minWidth: '40px', padding: '6px 15px' }}>−</button>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-
-                      /* song – multi-input */
-                      ) : isSongMulti(field) ? (
-                        <div style={{ display: 'grid', gap: 8 }}>
-                          {normalizeSongList(form.song).map((v, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <input
-                                type="text"
-                                value={v || ''}
-                                onChange={(e) => { const next = normalizeSongList(form.song).slice(); next[idx] = e.target.value; set('song', next); }}
-                                placeholder={field.placeholder || 'Enter song name'}
-                                style={{ flex: 1 }}
-                              />
-                              <button type="button" className="btn btn-outline btn-sm"
-                                onClick={() => { const next = normalizeSongList(form.song).slice(); next.push(''); set('song', next); }}
-                                title="Add another song" style={{ minWidth: '40px', padding: '6px 15px' }}>+</button>
-                              {normalizeSongList(form.song).length > 1 && (
-                                <button type="button" className="btn btn-outline btn-sm"
-                                  onClick={() => { const next = normalizeSongList(form.song).slice(); next.splice(idx, 1); set('song', next.length ? next : ['']); }}
-                                  title="Remove" style={{ minWidth: '40px', padding: '6px 15px' }}>−</button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                      /* worship – multi-input */
-                      ) : isWorshipMulti(field) ? (
-                        <div style={{ display: 'grid', gap: 8 }}>
-                          {normalizeWorshipList(form.worship).map((v, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <input
-                                type="text"
-                                value={v || ''}
-                                onChange={(e) => { const next = normalizeWorshipList(form.worship).slice(); next[idx] = toTitleCase(e.target.value); set('worship', next); }}
-                                placeholder={field.placeholder || 'Enter worship leader name'}
-                                style={{ flex: 1 }}
-                              />
-                              <button type="button" className="btn btn-outline btn-sm"
-                                onClick={() => { const next = normalizeWorshipList(form.worship).slice(); next.push(''); set('worship', next); }}
-                                title="Add another worship" style={{ minWidth: '40px', padding: '6px 15px' }}>+</button>
-                              {normalizeWorshipList(form.worship).length > 1 && (
-                                <button type="button" className="btn btn-outline btn-sm"
-                                  onClick={() => { const next = normalizeWorshipList(form.worship).slice(); next.splice(idx, 1); set('worship', next.length ? next : ['']); }}
-                                  title="Remove" style={{ minWidth: '40px', padding: '6px 15px' }}>−</button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                      /* songAndWorship – multi-input (service) */
-                      ) : field.name === 'songAndWorship' && endpoint === 'service' ? (
-                        <div style={{ display: 'grid', gap: 8 }}>
-                          {normalizeSongAndWorshipList(form.songAndWorship).map((v, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <input
-                                type="text"
-                                value={v || ''}
-                                onChange={(e) => { const next = normalizeSongAndWorshipList(form.songAndWorship).slice(); next[idx] = e.target.value; set('songAndWorship', next); }}
-                                placeholder={field.placeholder || 'Enter song & worship'}
-                                style={{ flex: 1 }}
-                              />
-                              <button type="button" className="btn btn-outline btn-sm"
-                                onClick={() => { const next = normalizeSongAndWorshipList(form.songAndWorship).slice(); next.push(''); set('songAndWorship', next); }}
-                                title="Add another song & worship" style={{ minWidth: '40px', padding: '6px 15px' }}>+</button>
-                              {normalizeSongAndWorshipList(form.songAndWorship).length > 1 && (
-                                <button type="button" className="btn btn-outline btn-sm"
-                                  onClick={() => { const next = normalizeSongAndWorshipList(form.songAndWorship).slice(); next.splice(idx, 1); set('songAndWorship', next.length ? next : ['']); }}
-                                  title="Remove" style={{ minWidth: '40px', padding: '6px 15px' }}>-</button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-
-                      ) : field.type === 'textarea' && field.name === 'action' && endpoint === 'event-prep' ? (
-                        null // Action field is rendered paired with assignee for event-prep
-                      ) : field.type === 'textarea' && field.name === 'action' ? (
-                        <div style={{ display: 'grid', gap: 8 }}>
-                          {normalizeActionList(form.action).map((v, idx) => (
-                            <div key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <textarea
-                                value={v || ''}
-                                onChange={(e) => {
-                                  const next = normalizeActionList(form.action).slice();
-                                  next[idx] = e.target.value;
-                                  set('action', next);
-                                  if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' });
-                                }}
-                                placeholder={field.placeholder || 'Enter action/task'}
-                                rows={3}
-                                style={{ flex: 1 }}
-                              />
-                              <button type="button" className="btn btn-outline btn-sm"
-                                onClick={() => {
-                                  const nextAction = normalizeActionList(form.action).slice();
-                                  const nextAssignee = normalizeAssigneeList(form.assignee).slice();
-                                  nextAction.push('');
-                                  nextAssignee.push('');
-                                  set('action', nextAction);
-                                  set('assignee', nextAssignee);
-                                }}
-                                style={{ minWidth: '40px', padding: '6px 15px' }}>+</button>
-                              {normalizeActionList(form.action).length > 1 && (
-                                <button type="button" className="btn btn-outline btn-sm"
-                                  onClick={() => {
-                                    const nextAction = normalizeActionList(form.action).slice();
-                                    const nextAssignee = normalizeAssigneeList(form.assignee).slice();
-                                    nextAction.splice(idx, 1);
-                                    nextAssignee.splice(idx, 1);
-                                    set('action', nextAction.length ? nextAction : ['']);
-                                    set('assignee', nextAssignee.length ? nextAssignee : ['']);
-                                  }}
-                                  style={{ minWidth: '40px', padding: '6px 15px' }}>−</button>
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      ) : field.type === 'textarea' ? (
-                        <>
-                          <textarea
-                            name={field.name}
-                            value={form[field.name] || ''}
-                            onChange={(e) => { set(field.name, e.target.value); if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' }); }}
-                            placeholder={field.placeholder || 'Enter text'}
-                            rows={3}
-                          />
-                          {formErrors[field.name] && <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', margin: '4px 0 0 0' }}>{formErrors[field.name]}</p>}
-                        </>
-
-                      /* Offerings member autocomplete */
-                      ) : endpoint === 'offerings' && field.name === 'memberName' ? (
-                        <div style={{ position: 'relative' }}>
-                          <NameInputWithPrefix
-                            label={field.label || 'Member Name'}
-                            nameValue={form.memberName || ''}
-                            prefixValue={form.memberPrefix || ''}
-                            placeholderText={field.placeholder || 'Type member or non-member name...'}
-                            error={formErrors.memberName}
-                            onPrefixChange={(value) => set('memberPrefix', value)}
-                            onNameChange={(value) => {
-                              set('memberName', value);
-                              if (form.memberId) set('memberId', '');
-                              setShowMemberSuggestions(true);
-                            }}
-                          />
-                          {showMemberSuggestions && memberSuggestions.length > 0 && (
-                            <AutocompleteDropdown
-                              suggestions={memberSuggestions}
-                              onSelect={(m) => { set('memberName', m.name || ''); set('memberId', m.id); set('isMember', true); setShowMemberSuggestions(false); }}
-                            />
-                          )}
-                        </div>
-
-                      /* Marriage groom autocomplete */
-                      ) : endpoint === 'marriage' && field.name === 'groomName' ? (
-                        <div style={{ position: 'relative' }}>
-                          <label>{field.label}{field.required && ' *'}</label>
-                          <input
-                            name={field.name}
-                            type="text"
-                            value={form.groomName || ''}
-                            onChange={(e) => { set('groomName', e.target.value); setShowGroomMemberSuggestions(true); }}
-                            onFocus={() => {
-                              fetchMemberSuggestions({
-                                q: String(form.groomName || '').trim(),
-                                setter: setGroomMemberSuggestions,
-                                showSetter: setShowGroomMemberSuggestions,
-                              });
-                            }}
-                            onBlur={() => setTimeout(() => setShowGroomMemberSuggestions(false), 150)}
-                            placeholder={field.placeholder || 'Type groom name...'}
-                          />
-                          {showGroomMemberSuggestions && groomMemberSuggestions.length > 0 && (
-                            <AutocompleteDropdown
-                              suggestions={groomMemberSuggestions}
-                              onSelect={(m) => { handleMemberSelect(m, 'groom'); setShowGroomMemberSuggestions(false); }}
-                            />
-                          )}
-                        </div>
-
-                      /* Marriage bride autocomplete */
-                      ) : endpoint === 'marriage' && field.name === 'brideName' ? (
-                        <div style={{ position: 'relative' }}>
-                          <label>{field.label}{field.required && ' *'}</label>
-                          <input
-                            name={field.name}
-                            type="text"
-                            value={form.brideName || ''}
-                            onChange={(e) => { set('brideName', e.target.value); setShowBrideMemberSuggestions(true); }}
-                            onFocus={() => {
-                              fetchMemberSuggestions({
-                                q: String(form.brideName || '').trim(),
-                                setter: setBrideMemberSuggestions,
-                                showSetter: setShowBrideMemberSuggestions,
-                              });
-                            }}
-                            onBlur={() => setTimeout(() => setShowBrideMemberSuggestions(false), 150)}
-                            placeholder={field.placeholder || 'Type bride name...'}
-                          />
-                          {showBrideMemberSuggestions && brideMemberSuggestions.length > 0 && (
-                            <AutocompleteDropdown
-                              suggestions={brideMemberSuggestions}
-                              onSelect={(m) => { handleMemberSelect(m, 'bride'); setShowBrideMemberSuggestions(false); }}
-                            />
-                          )}
-                        </div>
-
-                      ) : field.type === 'select' ? (
-                        <>
-                          <select name={field.name} value={form[field.name] || ''} onChange={(e) => {
-                            const value = e.target.value;
-                            set(field.name, value);
-                            if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' });
-                            if (endpoint === 'offerings' && field.name === 'offeringType' && value === 'Box Offering') {
-                              set('isMember', false);
-                              set('memberName', '');
-                              set('memberId', '');
-                              set('memberPrefix', '');
-                              setShowMemberSuggestions(false);
-                            }
-                          }}>
-                            <option value="">— Select —</option>
-                            {field.options.map((opt) => (
-                              <option key={opt.value ?? opt} value={opt.value ?? opt}>{opt.label ?? opt}</option>
-                            ))}
-                          </select>
-                          {formErrors[field.name] && <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', margin: '4px 0 0 0' }}>{formErrors[field.name]}</p>}
-                        </>
-
-                      ) : field.type === 'checkbox' ? (
-                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, cursor: 'pointer', marginTop: 4 }}>
-                          <input
-                            type="checkbox"
-                            checked={!!form[field.name]}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              set(field.name, checked);
-                              if (endpoint === 'offerings' && field.name === 'isMember' && !checked) {
-                                if (form.memberId) set('memberId', '');
-                                setShowMemberSuggestions(false);
-                              }
-                            }}
-                            style={{ width: 16, height: 16 }}
-                          />
-                          {field.checkLabel || field.label}
-                        </label>
-
-                      ) : field.type === 'number' ? (
-                        <>
-                          <input
-                            name={field.name}
-                            type="number"
-                            value={form[field.name] !== undefined && form[field.name] !== null ? form[field.name] : '0'}
-                            onChange={(e) => {
-                              const value = e.target.value;
-                              // Enforce maxLength if specified
-                              if (field.maxLength && value.length > field.maxLength) {
-                                e.target.value = value.slice(0, field.maxLength);
-                              }
-                              set(field.name, e.target.value);
-                              if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' });
-                            }}
-                            onKeyDown={(e) => { if (['+', '-', '*', '/', 'e', 'E'].includes(e.key)) e.preventDefault(); }}
-                            min={field.min !== undefined ? field.min : 0}
-                            max={field.max}
-                            step={field.step}
-                            maxLength={field.maxLength}
-                            placeholder={field.placeholder || 'Enter number'}
-                          />
-                          {formErrors[field.name] && <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', margin: '4px 0 0 0' }}>{formErrors[field.name]}</p>}
-                        </>
-
-                      ) : field.type === 'time' ? (
-                        <input
-                          name={field.name}
-                          type="time"
-                          value={form[field.name] || ''}
-                          onChange={(e) => set(field.name, e.target.value)}
-                          placeholder={field.placeholder || 'Select time'}
-                        />
-
-                    ) : field.type === 'date' ? (
-                        <>
-                          <DatePicker
-                            name={field.name}
-                            label={field.label}
-                            value={form[field.name] || ''}
-                            onChange={(value) => { set(field.name, value); if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' }); }}
-                            required={field.required}
-                          />
-                          {formErrors[field.name] && <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', margin: '4px 0 0 0' }}>{formErrors[field.name]}</p>}
-                        </>
-
-                      ) : field.type === 'file' ? (
-  <div>
-    <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-      {form[field.name] && ALLOWED_IMAGE_TYPES.some(t => true) && (
-        <img
-          src={form[field.name]}
-          alt={field.label}
-          style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 4, border: '1px solid #e5e7eb' }}
-          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-        />
-      )}
-      <input
-        type="file"
-        accept={endpoint === 'marriage' ? 'image/png,image/jpeg,image/jpg' : (field.accept || '*/*')}
-        onChange={(e) => {
-          const file = e.target.files[0];
-          if (file) {
-            setFileErrors({ ...fileErrors, [field.name]: '' });
-            handleFileUpload(field.name, file);
-          }
-          e.target.value = '';   // allow re-selecting the same filename
-        }}
-        disabled={!!uploadingFields[field.name]}
-        style={{ flex: 1 }}
-      />
-      {uploadingFields[field.name] && <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>Uploading...</span>}
-      {form[field.name] && (
-        <button type="button" className="btn btn-outline btn-sm" onClick={() => handleViewFile(form[field.name])} title="View uploaded file">
-          <img src='\images\view.png' alt="View" />
-          View
-        </button>
-      )}
-    </div>
-    {(endpoint === 'marriage' || endpoint === 'funeral' || endpoint === 'baptism') && <p style={{ color: '#6b7280', fontSize: '11px', marginTop: '4px', margin: '4px 0 0 0' }}>Only image files (PNG, JPEG, JPG) allowed. Maximum size: 5MB</p>}
-    {fileErrors[field.name] && <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', margin: '4px 0 0 0' }}>{fileErrors[field.name]}</p>}
-  </div>
-
-                      ) : (
-                  isNameField(field.name) ? (
-                        <NameInputWithPrefix
-                          label={field.label}
-                          required={field.required}
-                          nameValue={form[field.name] || ''}
-                          prefixValue={form[`${field.name}Prefix`] || ''}
-                          onNameChange={(val) => { set(field.name, val); if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' }); }}
-                          onPrefixChange={(val) => set(`${field.name}Prefix`, val)}
-                          error={formErrors[field.name]}
-                            disabled={false}
-                          restrictFn={isLetterOnlyField(field.name) ? restrictToLettersOnly : undefined}
-                          placeholderText={field.placeholder || 'Enter name'}
-                          titleOptions={
-                            field.name === 'babyName'
-                              ? [
-                                  { value: '', label: '-Select-' },
-                                  { value: 'Mr', label: 'Mr' },
-                                  { value: 'Ms', label: 'Ms' },
-                                ]
-                              : undefined
-                          }
-                        />
-                      ) : field.name === 'whoConducuted' || field.name === 'givenBy' || field.name === 'prayerLead' ? (
-                        <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                          <select
-                            value={form[`${field.name}Prefix`] || ''}
-                            onChange={(e) => set(`${field.name}Prefix`, e.target.value)}
-                            style={{
-                              flex: '0 0 90px',
-                              padding: '8px',
-                              border: '1px solid #ccc',
-                              borderRadius: '4px',
-                              fontFamily: 'inherit',
-                            }}
-                          >
-                            <option value="">— Select —</option>
-                            <option value="Mr">Mr</option>
-                            <option value="Mrs">Mrs</option>
-                            <option value="Ms">Ms</option>
-                          </select>
-                          <input
-                            type="text"
-                            value={form[field.name] || ''}
-                            onChange={(e) => { 
-                              const val = isLetterOnlyField(field.name) ? restrictToLettersOnly(e.target.value) : e.target.value;
-                              set(field.name, val); 
-                              if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' }); 
-                            }}
-                            placeholder={field.placeholder || 'Enter name'}
-                            style={{ flex: 1 }}
-                          />
-                        </div>
-                      ) : (
-                          <>
-                            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                              <input
-                                type={field.type || 'text'}
-                                value={form[field.name] || ''}
-                                onChange={(e) => { set(field.name, e.target.value); if (formErrors[field.name]) setFormErrors({ ...formErrors, [field.name]: '' }); }}
-                                placeholder={field.placeholder || 'Enter text'}
-                                pattern={field.pattern || undefined}
-                                maxLength={field.pattern === '^[0-9]{10}$' ? 10 : field.name === 'aadharNumber' ? 12 : field.maxLength || undefined}
-                                style={{ flex: 1 }}
-                              />
-                              {field.name === 'biblePortion' && (
-                                <button type="button" className="btn btn-outline btn-sm" onClick={() => openBibleFetcher(field.name)} title="Fetch Bible Verse" style={{ minWidth: '40px', padding: '6px 15px' }}>
-                                  📖
-                                </button>
-                              )}
-                            </div>
-                            {formErrors[field.name] && <p style={{ color: '#dc2626', fontSize: '12px', marginTop: '4px', margin: '4px 0 0 0' }}>{formErrors[field.name]}</p>}
-                          </>
-                        )
-                      )}
+                    <div key={field.name} className="form-group" data-field={field.name} style={field.fullWidth ? { gridColumn: '1/-1' } : {}}>
+                      {showLabel && <label>{field.label}{field.required && ' *'}</label>}
+                      {renderField(field)}
                     </div>
                   );
                 })}
               </div>
 
-              {/* Attendance Section */}
-              {hasAttendanceFields() && (
+              {attendanceFields.length > 0 && (
                 <div className="attendance-section">
                   <div className="attendance-grid">
-                    {getAttendanceFields().map((field) => (
+                    {attendanceFields.map((field) => (
                       <div key={field.name} className="attendance-field">
                         <label>{field.label}</label>
-                        <input
-                          type="number"
-                          value={form[field.name] || ''}
-                          onChange={(e) => set(field.name, e.target.value)}
-                          className={field.name === 'total' ? 'attendance-total' : 'attendance-count'}
-                          min="0"
-                          max={field.max}
-                          placeholder="Enter count"
-                        />
+                          <input
+                            type="number"
+                            name={field.name}
+                            value={form[field.name] || ''}
+                            onChange={(e) => { set(field.name, e.target.value); clearError(field.name); }}
+                            className={field.name === 'total' ? 'attendance-total' : 'attendance-count'}
+                            min="0"
+                            max={field.max}
+                            placeholder="Enter count"
+                          />
+                          <ErrorText msg={formErrors[field.name]} />
                       </div>
                     ))}
                   </div>
@@ -3116,48 +2006,26 @@ style={{
       {/* ── Records table ── */}
       <div className={tableStyles.card}>
         {activeFilters && Object.keys(activeFilters).length > 0 && (
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-            padding: '12px 20px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0',
-            gap: 12, flexWrap: 'wrap', fontFamily: "'Inter', sans-serif",
-          }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 20px', background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', gap: 12, flexWrap: 'wrap', fontFamily: "'Inter', sans-serif" }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <span style={{ fontSize: '11px', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Filters:</span>
-              {Object.entries(activeFilters).map(([k, v]) => {
-                if (k === 'startDate') return (
-                  <span key={k} style={{ background: '#F1F5F9', border: '1px solid #E2E8F0', color: '#334155', padding: '4px 10px', borderRadius: 6, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <strong>Start:</strong> {v}
-                  </span>
-                );
-                if (k === 'endDate') return (
-                  <span key={k} style={{ background: '#F1F5F9', border: '1px solid #E2E8F0', color: '#334155', padding: '4px 10px', borderRadius: 6, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <strong>End:</strong> {v}
-                  </span>
-                );
-                if (k === 'minAmount' || k === 'maxAmount') return (
-                  <span key={k} style={{ background: '#F1F5F9', border: '1px solid #E2E8F0', color: '#334155', padding: '4px 10px', borderRadius: 6, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <strong>{k === 'minAmount' ? 'Min Amt' : 'Max Amt'}:</strong> {v}
-                  </span>
-                );
-                const fieldDef = fields.find(f => f.name === k);
-                const label = fieldDef?.label || k;
-                return (
-                  <span key={k} style={{ background: '#F1F5F9', border: '1px solid #E2E8F0', color: '#334155', padding: '4px 10px', borderRadius: 6, fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <strong>{label}:</strong> {v === 'true' ? 'Yes' : v === 'false' ? 'No' : String(v)}
-                  </span>
-                );
-              })}
+              {Object.entries(activeFilters).map(([k, v]) => (
+                <span key={k} style={S.chip}>
+                  <strong>{chipLabel(k)}:</strong> {v === 'true' ? 'Yes' : v === 'false' ? 'No' : String(v)}
+                </span>
+              ))}
             </div>
             <button
               onClick={handleClearFilters}
               style={{ background: 'none', border: 'none', color: '#EF4444', fontWeight: 600, fontSize: 13, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, padding: '4px 8px', borderRadius: '4px', transition: 'background 0.2s' }}
-              onMouseEnter={(e) => e.currentTarget.style.background = '#FEE2E2'}
-              onMouseLeave={(e) => e.currentTarget.style.background = 'none'}
+              onMouseEnter={(e) => { e.currentTarget.style.background = '#FEE2E2'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.background = 'none'; }}
             >
               Clear All
             </button>
           </div>
         )}
+
         <div className={tableStyles.tableWrap}>
           <table className={tableStyles.table}>
             <thead>
@@ -3170,27 +2038,19 @@ style={{
             <tbody>
               {paginatedRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={tableColumnsWithPrefix.length + 2} className={tableStyles.empty}>
-                    No records yet. Add the first one.
-                  </td>
+                  <td colSpan={tableColumnsWithPrefix.length + 2} className={tableStyles.empty}>No records yet. Add the first one.</td>
                 </tr>
               ) : (
                 paginatedRecords.map((rec) => (
                   <tr key={rec.id}>
                     {tableColumnsWithPrefix.map((f) => <td key={f.name}>{renderCellValue(rec, f)}</td>)}
                     <td>
-                      <button type="button" className={tableStyles.btnView} onClick={() => handleViewRecord(rec)} title="View">
-                        <img src='\images\view.png' alt="View" />
-                      </button>
+                      <button type="button" className={tableStyles.btnView} onClick={() => handleViewRecord(rec)} title="View"><Icon name="view" alt="View" /></button>
                     </td>
                     <td className={tableStyles.colActions}>
                       <span className={tableStyles.actionGroup}>
-                        <button type="button" className={tableStyles.btnIconEdit} onClick={() => openEdit(rec)} title="Edit">
-                          <img src='\images\edit.png' alt="Edit" />
-                        </button>
-                        <button type="button" className={tableStyles.btnIconDelete} onClick={() => handleDelete(rec.id)} title="Delete">
-                          <img src='\images\delete.png' alt="Delete" />
-                        </button>
+                        <button type="button" className={tableStyles.btnIconEdit} onClick={() => openEdit(rec)} title="Edit"><Icon name="edit" alt="Edit" /></button>
+                        <button type="button" className={tableStyles.btnIconDelete} onClick={() => handleDelete(rec.id)} title="Delete"><Icon name="delete" alt="Delete" /></button>
                       </span>
                     </td>
                   </tr>
@@ -3237,13 +2097,15 @@ style={{
                 <button type="button" className="modal-close" onClick={() => setShowViewModal(false)} aria-label="Close" style={{ fontSize: '22px', color: '#fff', lineHeight: 1, cursor: 'pointer', padding: '2px 6px', background: 'none', border: 'none' }}>×</button>
               </div>
             </div>
+
             <div style={{ marginBottom: '16px', fontWeight: '600', fontSize: '14px', color: '#111827', textAlign: 'center', marginTop: '16px' }}>Details</div>
+
             <div className="modal-body modal-body--view">
               <div style={{ display: 'flex', gap: '20px' }}>
                 {hasField('photo') && getFieldValue(selectedRecord, 'photo') && (
                   <div style={{ flexShrink: 0 }}>
                     <img
-                      src={getFieldValue(selectedRecord, 'photo')}
+                      src={resolvedViewPhotoUrl}
                       alt="Profile"
                       style={{ width: '120px', height: '120px', borderRadius: '8px', objectFit: 'cover', border: '2px solid #e5e7eb' }}
                       onError={(e) => { e.currentTarget.style.display = 'none'; }}
@@ -3251,134 +2113,45 @@ style={{
                   </div>
                 )}
                 <div style={{ flex: 1, display: 'grid', gap: '8px' }}>
-                  {endpoint === 'event-prep' ? (
-                    <>
-                      {fields.filter((f) => f.type !== 'section' && f.name !== 'photo' && f.name !== 'assignee' && f.name !== 'action').map((field) => (
-                        <div key={field.name} style={{ display: 'flex', alignItems: 'center' }}>
-                          <label style={{ fontWeight: '500', color: '#6b7280', fontSize: '13px', width: '160px', flexShrink: 0 }}>
-                            {field.label}:
-                          </label>
-                          <p style={{ margin: 0, marginLeft: '10px', color: '#000000', fontSize: '13px', fontWeight: '400', textAlign: 'left' }}>
-                            {field.type === 'date'
-                              ? getFieldValue(selectedRecord, field.name)
-                                ? new Date(getFieldValue(selectedRecord, field.name)).toLocaleDateString('en-IN')
-                                : '—'
-                              : field.type === 'time'
-                                ? formatTableTime(getFieldValue(selectedRecord, field.name)) || '—'
-                                : field.type === 'checkbox'
-                                  ? getFieldValue(selectedRecord, field.name) ? 'Yes' : 'No'
-                                  : field.type === 'select'
-                                    ? formatViewValue(getFieldValue(selectedRecord, field.name))
-                                    : formatViewValue(getFieldValue(selectedRecord, field.name))}
-                          </p>
-                        </div>
-                      ))}
-                      <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #e5e7eb' }}>
-                        <label style={{ fontWeight: '600', color: '#374151', fontSize: '14px', display: 'block', marginBottom: '8px' }}>
-                          Assignees & Actions:
-                        </label>
-                        {(() => {
-                          const assignees = normalizeAssigneeList(getFieldValue(selectedRecord, 'assignee'));
-                          const actions = normalizeActionList(getFieldValue(selectedRecord, 'action'));
-                          return assignees.map((assignee, idx) => (
-                            <div key={idx} style={{ backgroundColor: '#f9fafb', padding: '8px 12px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #e5e7eb' }}>
-                              <div style={{ display: 'flex', gap: '16px' }}>
-                                <div style={{ flex: 1 }}>
-                                  <label style={{ fontWeight: '500', color: '#6b7280', fontSize: '12px', display: 'block', marginBottom: '4px' }}>
-                                    Assignee {idx + 1}:
-                                  </label>
-                                  <p style={{ margin: 0, color: '#000000', fontSize: '13px', fontWeight: '400' }}>
-                                    {formatViewValue(assignee) || '—'}
-                                  </p>
-                                </div>
-                                <div style={{ flex: 1 }}>
-                                  <label style={{ fontWeight: '500', color: '#6b7280', fontSize: '12px', display: 'block', marginBottom: '4px' }}>
-                                    Action {idx + 1}:
-                                  </label>
-                                  <p style={{ margin: 0, color: '#000000', fontSize: '13px', fontWeight: '400', whiteSpace: 'pre-wrap' }}>
-                                    {formatViewValue(actions[idx]) || '—'}
-                                  </p>
-                                </div>
-                              </div>
-                            </div>
-                          ));
-                        })()}
-                      </div>
-                    </>
-                  ) : (
-                    fields.filter((f) => f.type !== 'section' && f.name !== 'photo').map((field) => (
+                  {fields
+                    .filter((f) => f.type !== 'section' && f.name !== 'photo' && !(endpoint === 'event-prep' && (f.name === 'assignee' || f.name === 'action')))
+                    .map((field) => (
                       <div key={field.name} style={{ display: 'flex', alignItems: 'center' }}>
-                        <label style={{ fontWeight: '500', color: '#6b7280', fontSize: '13px', width: '160px', flexShrink: 0 }}>
-                          {field.label}:
-                        </label>
-                        <p style={{ margin: 0, marginLeft: '10px', color: '#000000', fontSize: '13px', fontWeight: '400', textAlign: 'left' }}>
-                          {isLeadByMulti(field)
-                            ? (() => {
-                                const leadByList = normalizeLeadByList(getFieldValue(selectedRecord, field.name));
-                                return leadByList.map((item, idx) => (
-                                  <div key={idx} style={{ marginBottom: idx < leadByList.length - 1 ? '4px' : '0' }}>
-                                    {typeof item === 'object' 
-                                      ? `${item.name || ''}${item.isMember ? ' (Member)' : ''}` 
-                                      : item || ''}
-                                  </div>
-                                ));
-                              })()
-                            : field.type === 'date'
-                              ? getFieldValue(selectedRecord, field.name)
-                              ? new Date(getFieldValue(selectedRecord, field.name)).toLocaleDateString('en-IN')
-                              : '—'
-                            : field.type === 'time'
-                              ? formatTableTime(getFieldValue(selectedRecord, field.name)) || '—'
-                              : field.type === 'checkbox'
-                                ? getFieldValue(selectedRecord, field.name) ? 'Yes' : 'No'
-                                : field.type === 'file'
-                                  ? getFieldValue(selectedRecord, field.name)
-                                    ? endpoint === 'marriage'
-                                      ? (
-                                        <img
-                                          src={getFieldValue(selectedRecord, field.name)}
-                                          alt={field.label}
-                                          style={{ maxWidth: '100px', maxHeight: '100px', objectFit: 'cover', borderRadius: '4px', border: '1px solid #e5e7eb', cursor: 'pointer' }}
-                                          onClick={() => handleViewFile(getFieldValue(selectedRecord, field.name))}
-                                          onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                        />
-                                      )
-                                      : (
-                                        <button className="btn btn-outline btn-sm" onClick={() => handleViewFile(getFieldValue(selectedRecord, field.name))} style={{ marginTop: 0, padding: '2px 8px', fontSize: '12px' }}>
-                                          <img src='\images\view.png' alt="View" />
-                                          View Photo
-                                        </button>
-                                      )
-                                    : '—'
-                                  : field.type === 'select'
-                                    ? formatViewValue(getFieldValue(selectedRecord, field.name))
-                                    : field.name === 'leadBy'
-                                      ? formatViewValue(formatNameWithPrefix(selectedRecord, 'leadBy'))
-                                      : isNameField(field.name)
-                                        ? formatViewValue(formatNameWithPrefix(selectedRecord, field.name))
-                                        : field.name === 'assignee'
-                                          ? formatViewValue(normalizeAssigneeList(getFieldValue(selectedRecord, field.name))
-                                              .map((s) => String(s || '').trim()).filter(Boolean).join(', '))
-                                          : isSongMulti(field)
-                                            ? formatViewValue(normalizeSongList(getFieldValue(selectedRecord, field.name))
-                                                .map((s) => String(s || '').trim()).filter(Boolean).join(', '))
-                                            : isWorshipMulti(field)
-                                              ? formatViewValue(normalizeWorshipList(getFieldValue(selectedRecord, field.name))
-                                                  .map((s) => String(s || '').trim()).filter(Boolean).join(', '))
-                                              : formatViewValue(getFieldValue(selectedRecord, field.name))}
-                        </p>
+                        <label style={S.viewLabel}>{field.label}:</label>
+                        <div style={S.viewValue}>{renderViewValue(field)}</div>
+                      </div>
+                    ))}
+
+                  {endpoint === 'event-prep' && (
+                    <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid #e5e7eb' }}>
+                      <label style={{ fontWeight: '600', color: '#374151', fontSize: '14px', display: 'block', marginBottom: '8px' }}>Assignees & Actions:</label>
+                      {(() => {
+                        const assignees = normalizeCommaList(getFieldValue(selectedRecord, 'assignee'));
+                        const actions = normalizeCommaList(getFieldValue(selectedRecord, 'action'));
+                        const cell = (label, content, extra) => (
+                          <div style={{ flex: 1 }}>
+                            <label style={{ fontWeight: '500', color: '#6b7280', fontSize: '12px', display: 'block', marginBottom: '4px' }}>{label}</label>
+                            <p style={{ margin: 0, color: '#000000', fontSize: '13px', fontWeight: '400', ...extra }}>{content || '—'}</p>
+                          </div>
+                        );
+                        return assignees.map((assignee, idx) => (
+                          <div key={idx} style={{ backgroundColor: '#f9fafb', padding: '8px 12px', borderRadius: '6px', marginBottom: '8px', border: '1px solid #e5e7eb' }}>
+                            <div style={{ display: 'flex', gap: '16px' }}>
+                              {cell(`Assignee ${idx + 1}:`, formatViewValue(assignee))}
+                              {cell(`Action ${idx + 1}:`, formatViewValue(actions[idx]), { whiteSpace: 'pre-wrap' })}
+                            </div>
+                          </div>
+                        ));
+                      })()}
                     </div>
-                  )))}
+                  )}
                 </div>
               </div>
             </div>
+
             <div className="modal-footer" style={{ display: 'flex', gap: '12px', justifyContent: 'center' }}>
-              <button className="btn btn-primary" onClick={() => { setShowViewModal(false); openEdit(selectedRecord); }} style={{ backgroundColor: 'transparent', borderColor: '#2D3E50', color: '#2D3E50' }}>
-                Edit
-              </button>
-              <button className="btn btn-danger" onClick={() => { setShowViewModal(false); handleDelete(selectedRecord.id); }} style={{ backgroundColor: '#2D3E50', borderColor: '#2D3E50' }}>
-                Delete
-              </button>
+              <button className="btn btn-primary" onClick={() => { setShowViewModal(false); openEdit(selectedRecord); }} style={{ backgroundColor: 'transparent', borderColor: '#2D3E50', color: '#2D3E50' }}>Edit</button>
+              <button className="btn btn-danger" onClick={() => { setShowViewModal(false); handleDelete(selectedRecord.id); }} style={{ backgroundColor: '#2D3E50', borderColor: '#2D3E50' }}>Delete</button>
             </div>
           </div>
         </div>
@@ -3402,106 +2175,99 @@ style={{
             </div>
 
             <div style={{ padding: '24px 24px 16px 24px', maxHeight: 'calc(100vh - 200px)', overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px 20px', fontFamily: "'Inter', sans-serif" }}>
-              {fields.some(f => f.type === 'date') && (
+              {fields.some((f) => f.type === 'date') && (
                 <>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Start Date</label>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <i className="bi bi-calendar3" style={{ position: 'absolute', left: 14, color: '#64748B', fontSize: 15 }} />
-                      <input type="date" value={tempFilters.startDate || ''} onChange={(e) => setTempFilters(prev => ({ ...prev, startDate: e.target.value }))} style={{ padding: '10px 12px 10px 40px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none' }} />
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>End Date</label>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <i className="bi bi-calendar3" style={{ position: 'absolute', left: 14, color: '#64748B', fontSize: 15 }} />
-                      <input type="date" value={tempFilters.endDate || ''} onChange={(e) => setTempFilters(prev => ({ ...prev, endDate: e.target.value }))} style={{ padding: '10px 12px 10px 40px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none' }} />
-                    </div>
-                  </div>
+                  {[['startDate', 'Start Date'], ['endDate', 'End Date']].map(([key, label]) => (
+                    <FilterField key={key} label={label} icon={dateIcon}>
+                      <input type="date" value={tempFilters[key] || ''} onChange={(e) => setTempFilters((p) => ({ ...p, [key]: e.target.value }))} style={S.filterInput} />
+                    </FilterField>
+                  ))}
                 </>
               )}
 
               {endpoint === 'offerings' && (
                 <>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Min Amount</label>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <i className="bi bi-hash" style={{ position: 'absolute', left: 14, color: '#64748B', fontSize: 15 }} />
-                      <input
-                        type="number"
-                        placeholder="0"
-                        value={tempFilters.minAmount || ''}
-                        onChange={(e) => setTempFilters(prev => ({ ...prev, minAmount: e.target.value }))}
-                        style={{ padding: '10px 12px 10px 40px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none' }}
-                      />
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                    <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Max Amount</label>
-                    <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-                      <i className="bi bi-hash" style={{ position: 'absolute', left: 14, color: '#64748B', fontSize: 15 }} />
-                      <input
-                        type="number"
-                        placeholder="9999999"
-                        value={tempFilters.maxAmount || ''}
-                        onChange={(e) => setTempFilters(prev => ({ ...prev, maxAmount: e.target.value }))}
-                        style={{ padding: '10px 12px 10px 40px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none' }}
-                      />
-                    </div>
-                  </div>
+                  {[['minAmount', 'Min Amount', '0'], ['maxAmount', 'Max Amount', '9999999']].map(([key, label, ph]) => (
+                    <FilterField key={key} label={label} icon={hashIcon}>
+                      <input type="number" placeholder={ph} value={tempFilters[key] || ''} onChange={(e) => setTempFilters((p) => ({ ...p, [key]: e.target.value }))} style={S.filterInput} />
+                    </FilterField>
+                  ))}
                 </>
               )}
 
               {fields
-                .filter(f => f.type !== 'section' && f.type !== 'file' && f.type !== 'date' && f.name !== 'photo' && f.name !== 'signature' && !(endpoint === 'offerings' && f.name === 'amount'))
+                .filter((f) => f.type !== 'section' && f.type !== 'file' && f.type !== 'date' && f.name !== 'photo' && f.name !== 'signature' && !(endpoint === 'offerings' && f.name === 'amount'))
                 .map((field) => {
                   const isNumber = field.type === 'number';
                   const isSelect = field.type === 'select';
                   const isCheckbox = field.type === 'checkbox';
-                  const isUserIcon = field.name.toLowerCase().includes('total') || field.name.toLowerCase().includes('male') || field.name.toLowerCase().includes('female') || field.name.toLowerCase().includes('children') || field.name.toLowerCase().includes('member') || field.name.toLowerCase().includes('minister') || field.name.toLowerCase().includes('went') || field.name.toLowerCase().includes('name') || field.name.toLowerCase().includes('by');
+                  const lower = field.name.toLowerCase();
+                  const isUserIcon = ['total', 'male', 'female', 'children', 'member', 'minister', 'went', 'name', 'by'].some((k) => lower.includes(k));
+                  const plain = !isSelect && !isCheckbox;
+
+                  let icon = null;
+                  if (plain && isUserIcon) icon = <i className="bi bi-person" style={S.filterIcon} />;
+                  else if (plain && isNumber) icon = hashIcon;
+                  else if (plain) icon = <Icon name="edit" alt="Edit" style={{ position: 'absolute', left: 14, width: 15, height: 15 }} />;
 
                   return (
-                    <div key={field.name} style={{ display: 'flex', flexDirection: 'column', gap: 6, gridColumn: field.fullWidth ? 'span 2' : 'span 1' }}>
-                      <label style={{ fontSize: 11, fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.5px' }}>{field.label}</label>
-                      <div style={{ position: 'relative', display: 'flex', alignItems: 'center', width: '100%' }}>
-                        {isUserIcon && !isSelect && !isCheckbox && <i className="bi bi-person" style={{ position: 'absolute', left: 14, color: '#64748B', fontSize: 15 }} />}
-                        {!isUserIcon && !isSelect && !isCheckbox && isNumber && <i className="bi bi-hash" style={{ position: 'absolute', left: 14, color: '#64748B', fontSize: 15 }} />}
-                        {!isUserIcon && !isSelect && !isCheckbox && !isNumber && <img src='\images\edit.png' alt="Edit" style={{ position: 'absolute', left: 14, width: 15, height: 15 }} />}
-
-                        {isSelect ? (
-                          <select value={tempFilters[field.name] || ''} onChange={(e) => setTempFilters(prev => ({ ...prev, [field.name]: e.target.value }))} style={{ padding: '10px 16px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none', height: 40 }}>
-                            <option value="">All</option>
-                            {(field.options || []).map((opt) => <option key={opt.value ?? opt} value={opt.value ?? opt}>{opt.label ?? opt}</option>)}
-                          </select>
-                        ) : isCheckbox ? (
-                          <select value={tempFilters[field.name] || ''} onChange={(e) => setTempFilters(prev => ({ ...prev, [field.name]: e.target.value }))} style={{ padding: '10px 16px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none', height: 40 }}>
-                            <option value="">All</option>
-                            <option value="true">Yes</option>
-                            <option value="false">No</option>
-                          </select>
-                        ) : (
+                    <FilterField key={field.name} label={field.label} icon={icon} span={field.fullWidth ? 2 : 1}>
+                      {isSelect ? (
+                        <select value={tempFilters[field.name] || ''} onChange={(e) => setTempFilters((p) => ({ ...p, [field.name]: e.target.value }))} style={S.filterSelect}>
+                          <option value="">All</option>
+                          {(field.options || []).map((opt) => <option key={opt.value ?? opt} value={opt.value ?? opt}>{opt.label ?? opt}</option>)}
+                        </select>
+                      ) : isCheckbox ? (
+                        <select value={tempFilters[field.name] || ''} onChange={(e) => setTempFilters((p) => ({ ...p, [field.name]: e.target.value }))} style={S.filterSelect}>
+                          <option value="">All</option>
+                          <option value="true">Yes</option>
+                          <option value="false">No</option>
+                        </select>
+                      ) : (
                           <input
                             type={isNumber ? 'number' : 'text'}
                             placeholder={isNumber ? '0' : `Filter by ${field.label}...`}
                             value={tempFilters[field.name] || ''}
-                            onChange={(e) => setTempFilters(prev => ({ ...prev, [field.name]: e.target.value }))}
-                            style={{ padding: '10px 12px 10px 40px', background: '#F1F5F9', border: '1px solid #E2E8F0', borderRadius: 8, fontSize: 14, color: '#1E293B', width: '100%', outline: 'none' }}
+                            onChange={(e) => setTempFilters((p) => ({ ...p, [field.name]: e.target.value }))}
+                            style={S.filterInput}
                           />
-                        )}
-                      </div>
-                    </div>
+                      )}
+                    </FilterField>
                   );
                 })}
             </div>
 
             <div style={{ padding: '16px 24px 24px 24px', display: 'flex', justifyContent: 'flex-end', gap: 12, background: 'white', borderBottomLeftRadius: 12, borderBottomRightRadius: 12, fontFamily: "'Inter', sans-serif" }}>
-              <button type="button" onClick={handleClearFilters} style={{ background: 'white', border: '1.5px solid #2D3E50', color: '#2D3E50', fontWeight: 600, fontSize: 14, padding: '10px 20px', borderRadius: 8, cursor: 'pointer', transition: 'all 0.2s' }} onMouseEnter={(e) => { e.currentTarget.style.background = '#F1F5F9'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'white'; }}>Reset</button>
-              <button type="button" onClick={() => setShowFilterModal(false)} style={{ background: 'white', border: '1.5px solid #CBD5E1', color: '#475569', fontWeight: 600, fontSize: 14, padding: '10px 20px', borderRadius: 8, cursor: 'pointer', transition: 'all 0.2s' }} onMouseEnter={(e) => { e.currentTarget.style.background = '#F8FAFC'; }} onMouseLeave={(e) => { e.currentTarget.style.background = 'white'; }}>Cancel</button>
-              <button type="button" onClick={handleApplyFilters} style={{ background: '#2D3E50', border: 'none', color: 'white', fontWeight: 600, fontSize: 14, padding: '10px 24px', borderRadius: 8, cursor: 'pointer', transition: 'background 0.2s' }} onMouseEnter={(e) => { e.currentTarget.style.background = '#1E293B'; }} onMouseLeave={(e) => { e.currentTarget.style.background = '#2D3E50'; }}>Apply Filter</button>
+              {[
+                { label: 'Reset', onClick: handleClearFilters, border: '#2D3E50', color: '#2D3E50', hover: '#F1F5F9' },
+                { label: 'Cancel', onClick: () => setShowFilterModal(false), border: '#CBD5E1', color: '#475569', hover: '#F8FAFC' },
+              ].map((b) => (
+                <button
+                  key={b.label}
+                  type="button"
+                  onClick={b.onClick}
+                  style={{ background: 'white', border: `1.5px solid ${b.border}`, color: b.color, fontWeight: 600, fontSize: 14, padding: '10px 20px', borderRadius: 8, cursor: 'pointer', transition: 'all 0.2s' }}
+                  onMouseEnter={(e) => { e.currentTarget.style.background = b.hover; }}
+                  onMouseLeave={(e) => { e.currentTarget.style.background = 'white'; }}
+                >
+                  {b.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleApplyFilters}
+                style={{ background: '#2D3E50', border: 'none', color: 'white', fontWeight: 600, fontSize: 14, padding: '10px 24px', borderRadius: 8, cursor: 'pointer', transition: 'background 0.2s' }}
+                onMouseEnter={(e) => { e.currentTarget.style.background = '#1E293B'; }}
+                onMouseLeave={(e) => { e.currentTarget.style.background = '#2D3E50'; }}
+              >
+                Apply Filter
+              </button>
             </div>
           </div>
         </div>
       )}
+            {loading && <LoadingOverlay message="Loading records…" />}
+
     </div>
   );
 }

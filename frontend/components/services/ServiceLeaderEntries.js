@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import api from '../../lib/api';
 
 const createEmptyEntry = () => ({
@@ -18,6 +18,17 @@ export default function ServiceLeaderEntries({
   const [activeIndex, setActiveIndex] = useState(null);
   const [loading, setLoading] = useState(false);
 
+  const timerRef = useRef(null);
+const requestIdRef = useRef(0);
+
+useEffect(() => {
+  return () => {
+    clearTimeout(timerRef.current);
+    requestIdRef.current += 1;
+  };
+}, []);
+
+
   const entries = Array.isArray(value) && value.length
     ? value
     : [createEmptyEntry()];
@@ -33,26 +44,60 @@ export default function ServiceLeaderEntries({
     onChange(updated);
   };
 
-  const searchMembers = async (query, index) => {
-    setActiveIndex(index);
+const searchMembers = (query, index) => {
+  const q = String(query || '').trim();
+
+  clearTimeout(timerRef.current);
+
+  const requestId = ++requestIdRef.current;
+
+  setActiveIndex(index);
+
+  const looksLikeId = /^[a-z]{0,3}\d+$/i.test(q) || /^f/i.test(q);
+  const minLen = looksLikeId ? 1 : 2;
+
+  if (q.length < minLen) {
+    setSuggestions([]);
+    setLoading(false);
+    return;
+  }
+
+  timerRef.current = setTimeout(async () => {
     setLoading(true);
 
     try {
       const response = await api.get('/members/search', {
         params: {
-          q: query,
+          q,
           take: 15,
         },
       });
 
-      setSuggestions(Array.isArray(response.data) ? response.data : []);
+      if (requestId !== requestIdRef.current) return;
+
+      setSuggestions(
+        Array.isArray(response.data) ? response.data : []
+      );
     } catch (error) {
+      if (requestId !== requestIdRef.current) return;
+
       console.error('Member search failed:', error);
       setSuggestions([]);
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+      }
     }
-  };
+  }, 300);
+};
+
+const cancelSearch = () => {
+  clearTimeout(timerRef.current);
+  requestIdRef.current += 1;
+  setSuggestions([]);
+  setActiveIndex(null);
+  setLoading(false);
+};
 
   const selectMember = (index, member) => {
     updateEntry(index, {
@@ -60,6 +105,8 @@ export default function ServiceLeaderEntries({
       name: member.name,
       memberId: member.id,
     });
+    clearTimeout(timerRef.current);
+    requestIdRef.current += 1;
 
     setSuggestions([]);
     setActiveIndex(null);
@@ -70,15 +117,16 @@ export default function ServiceLeaderEntries({
   };
 
   const removeEntry = (index) => {
-    if (entries.length === 1) {
-      onChange([createEmptyEntry()]);
-      return;
-    }
+  cancelSearch();
 
-    onChange(entries.filter((_, i) => i !== index));
-    setSuggestions([]);
-    setActiveIndex(null);
-  };
+  if (entries.length === 1) {
+    onChange([createEmptyEntry()]);
+    return;
+  }
+
+  onChange(entries.filter((_, i) => i !== index));
+};
+
 
   return (
     <div className="mb-3">
@@ -100,9 +148,7 @@ export default function ServiceLeaderEntries({
                     name: '',
                     memberId: null,
                   });
-
-                  setSuggestions([]);
-                  setActiveIndex(null);
+                cancelSearch();
                 }}
               />
               {' '}Member
@@ -119,9 +165,7 @@ export default function ServiceLeaderEntries({
                     name: '',
                     memberId: null,
                   });
-
-                  setSuggestions([]);
-                  setActiveIndex(null);
+                  cancelSearch();
                 }}
               />
               {' '}Not Member

@@ -32,93 +32,79 @@ const { getRedisClient } = require('../config/redis');
 class HybridStore {
   constructor(prefix) {
     this.prefix = prefix;
-    this.redisStore = new RedisStore({
-      sendCommand: (...args) => {
-        const client = getRedisClient();
-        if (!client || !client.isReady) {
-          throw new Error('Redis not ready');
-        }
-        return client.sendCommand(args);
-      },
-      prefix,
-    });
     this.memoryStore = new MemoryStore();
+    this._redisStore = null;
+    this._options = null;
+    this._lastWarn = 0;
   }
 
-  // express-rate-limit calls this once per limiter with the resolved options.
-  // RedisStore.init() does async setup (loading a Lua script into Redis) and
-  // express-rate-limit does NOT await this call — so if Redis isn't ready yet
-  // (true at startup here, since this file loads before connectRedis() runs),
-  // RedisStore.init() throws/rejects with nothing to catch it, crashing the
-  // process. We swallow that here; increment()/decrement() already re-check
-  // readiness on every call and fall back to memory, and RedisStore will
-  // re-attempt its script load lazily once Redis is actually reachable.
   init(options) {
     this._options = options;
-    try {
-      const result = this.redisStore.init(options);
-      if (result && typeof result.then === 'function') {
-        result.catch(() => {
-          // Redis not ready at init time — safe to ignore, per-request
-          // increment()/decrement() calls handle the live fallback.
-        });
-      }
-    } catch (err) {
-      // Same reasoning as above for the synchronous-throw case.
-    }
-    if (typeof this.memoryStore.init === 'function') this.memoryStore.init(options);
+    this.memoryStore.init?.(options);
+    // RedisStore is created lazily in _redis(), once Redis is connected.
   }
 
-  _redisReady() {
+  _ready() {
     const client = getRedisClient();
     return !!(client && client.isReady);
   }
 
+  // Returns a RedisStore if Redis is ready, otherwise null.
+  _redis() {
+    if (!this._ready()) return null;
+    if (!this._redisStore) {
+      this._redisStore = new RedisStore({
+        prefix: this.prefix,
+        sendCommand: (...args) => getRedisClient().sendCommand(args),
+      });
+      this._redisStore.init?.(this._options); // pass windowMs etc.
+    }
+    return this._redisStore;
+  }
+
+  _warnFallback(err) {
+    const now = Date.now();
+    if (now - this._lastWarn > 60_000) { // at most once a minute
+      this._lastWarn = now;
+      console.warn(
+        `[rate-limit] ${this.prefix} using in-memory store (Redis unavailable)` +
+        (err ? `: ${err.message}` : '')
+      );
+    }
+  }
+
   async increment(key) {
-    if (this._redisReady()) {
+    const redis = this._redis();
+    if (redis) {
       try {
-        return await this.redisStore.increment(key);
+        return await redis.increment(key);
       } catch (err) {
-        // Redis flaked mid-request — fail over to memory for this hit
-        return this.memoryStore.increment(key);
+        this._warnFallback(err);
       }
+    } else {
+      this._warnFallback();
     }
     return this.memoryStore.increment(key);
   }
 
   async decrement(key) {
-    if (this._redisReady()) {
-      try {
-        return await this.redisStore.decrement(key);
-      } catch (err) {
-        /* fall through to memory */
-      }
+    const redis = this._redis();
+    if (redis) {
+      try { return await redis.decrement(key); } catch { /* fall through */ }
     }
     return this.memoryStore.decrement(key);
   }
 
   async resetKey(key) {
-    if (this._redisReady()) {
-      try {
-        await this.redisStore.resetKey(key);
-      } catch (err) {
-        /* ignore, still reset memory below */
-      }
-    }
+    const redis = this._redis();
+    if (redis) { try { await redis.resetKey(key); } catch { /* ignore */ } }
     return this.memoryStore.resetKey(key);
   }
 
   async resetAll() {
-    if (this._redisReady() && typeof this.redisStore.resetAll === 'function') {
-      try {
-        await this.redisStore.resetAll();
-      } catch (err) {
-        /* ignore */
-      }
-    }
-    if (typeof this.memoryStore.resetAll === 'function') {
-      return this.memoryStore.resetAll();
-    }
+    const redis = this._redis();
+    if (redis?.resetAll) { try { await redis.resetAll(); } catch { /* ignore */ } }
+    return this.memoryStore.resetAll?.();
   }
 }
 
@@ -126,12 +112,32 @@ function createStore(prefix) {
   return new HybridStore(prefix);
 }
 
+// Skip rate limits only for local Playwright tests.
+// Production rate limits are never bypassed.
+function skipRateLimit(req) {
+  const isPlaywrightTest =
+    process.env.NODE_ENV === 'development' &&
+    process.env.PLAYWRIGHT_TEST_MODE === 'true';
+
+  const ip = req.ip || '';
+
+  const isLoopback = [
+    '127.0.0.1',
+    '::1',
+    '::ffff:127.0.0.1',
+  ].includes(ip);
+
+  return isPlaywrightTest && isLoopback;
+}
+
 // General API rate limit - 100 requests per 15 minutes per IP
 const generalLimiter = rateLimit({
   store: createStore('rl:general:'),
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100,
-  message: {
+  skip: (req) =>
+    skipRateLimit(req) ||
+    ['GET', 'HEAD', 'OPTIONS'].includes(req.method),  message: {
     error: 'Too many requests from this IP, please try again later.',
     retryAfter: '15 minutes'
   },
@@ -143,7 +149,9 @@ const generalLimiter = rateLimit({
 const authLimiter = rateLimit({
   store: createStore('rl:auth:'),
   windowMs: 15 * 60 * 1000,
-  max: 20, // kept strict on purpose — this is your brute-force defense
+  limit: 20,
+  skip: (req) =>
+    skipRateLimit(req) || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   message: {
     error: 'Too many authentication attempts, please try again later.',
     retryAfter: '15 minutes'
@@ -157,9 +165,31 @@ const formLimiter = rateLimit({
   store: createStore('rl:form:'),
   windowMs: 15 * 60 * 1000,
   max: 100,
+  skip: (req) =>
+    skipRateLimit(req) ||
+    ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   message: {
     error: 'Too many form submissions, please try again later.',
     retryAfter: '15 minutes'
+  },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+// Rate limit for read-only API requests - 300 requests per 15 minutes
+const isProd = process.env.NODE_ENV === 'production';
+
+const readLimiter = rateLimit({
+  store: createStore('rl:read:'),
+  windowMs: 15 * 60 * 1000,
+  limit: 1500, // `limit` replaces `max` in express-rate-limit v7+
+  skip: (req) =>
+    !isProd ||                       // no read limiting in dev
+    skipRateLimit(req) ||
+    !['GET', 'HEAD'].includes(req.method),
+  message: {
+    error: 'Too many read requests, please try again later.',
+    retryAfter: '15 minutes',
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -169,7 +199,9 @@ const formLimiter = rateLimit({
 const uploadLimiter = rateLimit({
   store: createStore('rl:upload:'),
   windowMs: 15 * 60 * 1000,
-  max: 10, // fixed to match intent — uploads are expensive, keep tight
+  limit: 10,
+  skip: (req) =>
+    skipRateLimit(req) || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
   message: {
     error: 'Too many file uploads, please try again later.',
     retryAfter: '15 minutes'
@@ -182,5 +214,6 @@ module.exports = {
   generalLimiter,
   authLimiter,
   formLimiter,
+  readLimiter,
   uploadLimiter
 };

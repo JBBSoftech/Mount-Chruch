@@ -4,7 +4,7 @@ const cors = require("cors");
 const path = require("path");
 
 const prisma = require("./config/db");
-const { connectRedis, disconnectRedis } = require("./config/redis");
+const { connectRedis, disconnectRedis, getRedisClient } = require("./config/redis");
 
 // Run migration on startup
 async function runMigration() {
@@ -40,7 +40,7 @@ const auditRoutes = require("./routes/audit.routes");
 const locationRoutes = require("./routes/location.routes");
 const newBelieverRoutes = require("./routes/newBeliever.routes");
 const { errorHandler } = require("./middleware/error.middleware");
-const { generalLimiter, authLimiter, formLimiter, uploadLimiter } = require("./middleware/rateLimit.middleware");
+const { generalLimiter, authLimiter, formLimiter,readLimiter, uploadLimiter } = require("./middleware/rateLimit.middleware");
 const { requestLogger, errorLogger } = require("./middleware/logger.middleware");
 
 const app = express();
@@ -59,7 +59,8 @@ const app = express();
 //   - Local dev / no proxy in front of Node                      -> false (default)
 // If unsure, start with 1 and verify req.ip matches the real client IP for a
 // request coming through your actual production proxy.
-app.set('trust proxy', 1);
+const trustProxy = Number(process.env.TRUST_PROXY || 0);
+app.set('trust proxy', trustProxy > 0 ? trustProxy : false);
 
 app.use(cors({
   origin: (origin, callback) => {
@@ -69,6 +70,7 @@ app.use(cors({
       "http://127.0.0.1:3000",
       "http://13.204.122.28",
       "http://13.204.122.28:3000",
+      "http://192.168.1.6:3000",
       "https://nfzkcn6n-3000.inc1.devtunnels.ms"
     ];
     if (!origin || allowed.includes(origin) || /\.devtunnels\.ms$/.test(origin)) {
@@ -89,21 +91,25 @@ app.use("/uploads", express.static(path.join(__dirname, "../uploads")));
 app.use(requestLogger);
 
 app.use("/api/auth", authLimiter, authRoutes);
-app.use("/api/churches", generalLimiter, churchRoutes);
-app.use("/api/admin", generalLimiter, adminRoutes);
-app.use("/api/church-config", generalLimiter, churchConfigRoutes);
-app.use("/api/members", formLimiter, memberRoutes);
-app.use("/api/families", formLimiter, familyRoutes);
-app.use("/api/services", formLimiter, serviceRoutes);
-app.use("/api/attendance", formLimiter, attendanceRoutes);
-app.use("/api/visitors", formLimiter, visitorRoutes);
-app.use("/api/missionaries", generalLimiter, missionaryRoutes);
-app.use("/api/management", generalLimiter, managementRoutes);
+
+app.use("/api/churches", readLimiter, generalLimiter, churchRoutes);
+app.use("/api/admin", readLimiter, generalLimiter, adminRoutes);
+app.use("/api/church-config", readLimiter, generalLimiter, churchConfigRoutes);
+
+app.use("/api/members", readLimiter, formLimiter, memberRoutes);
+app.use("/api/families", readLimiter, formLimiter, familyRoutes);
+app.use("/api/services", readLimiter, formLimiter, serviceRoutes);
+app.use("/api/attendance", readLimiter, formLimiter, attendanceRoutes);
+app.use("/api/visitors", readLimiter, formLimiter, visitorRoutes);
+
+app.use("/api/missionaries", readLimiter, generalLimiter, missionaryRoutes);
+app.use("/api/management", readLimiter, generalLimiter, managementRoutes);
+app.use("/api/reports", readLimiter, generalLimiter, reportsRoutes);
+app.use("/api/locations", readLimiter, generalLimiter, locationRoutes);
+app.use("/api/audit", readLimiter, generalLimiter, auditRoutes);
 app.use("/api/upload", uploadLimiter, uploadRoutes);
-app.use("/api/reports", generalLimiter, reportsRoutes);
-app.use("/api/locations", generalLimiter, locationRoutes);
-app.use("/api/audit", generalLimiter, auditRoutes);
-app.use("/api/new-believers", formLimiter, newBelieverRoutes);
+
+app.use("/api/new-believers", readLimiter, formLimiter, newBelieverRoutes);
 
 app.get("/api/health", (req, res) => res.json({ status: "ok", time: new Date() }));
 
@@ -147,8 +153,14 @@ async function startServer() {
       console.error("Server will continue but database operations may fail");
     }
 
-    await connectRedis();
-    console.log("Server initialization started");
+await connectRedis();
+
+if (process.env.NODE_ENV === "production" && !getRedisClient()?.isReady) {
+  console.error("Redis is required in production for rate limiting. Exiting.");
+  process.exit(1);
+}
+
+console.log("Server initialization started");
 
     const server = app.listen(PORT, () => {
       console.log(`Server running on port ${PORT}`);

@@ -21,14 +21,26 @@ model AttendanceRecord {
 model BabyDedication {
   id                String    @id @db.VarChar(20)
   date              DateTime
+
+  // Existing fields - retained for compatibility
   isMember          Boolean   @default(true)
-  memberId          String?   @db.VarChar(20)
+  memberId          String?   @db.VarChar(36)
+
   babyName          String    @db.VarChar(100)
   babyNamePrefix    String?   @db.VarChar(10)
+
+  // Father details
   fatherName        String    @db.VarChar(100)
   fatherNamePrefix  String?   @db.VarChar(10)
+  fatherNameIsMember Boolean  @default(true)
+  fatherNameMemberId String?  @db.VarChar(36)
+
+  // Mother details
   motherName        String    @db.VarChar(100)
   motherNamePrefix  String?   @db.VarChar(10)
+  motherNameIsMember Boolean  @default(true)
+  motherNameMemberId String?  @db.VarChar(36)
+
   dob               DateTime
   address           String?
   givenBy           String?   @db.VarChar(255)
@@ -281,7 +293,7 @@ model FuneralService {
   id          String    @id @db.VarChar(20)
   date        DateTime
   isMember    Boolean   @default(true)
-  memberId    String?   @db.VarChar(20)
+  memberId    String?   @db.VarChar(36)
   name        String    @db.VarChar(30)
   namePrefix  String?   @db.VarChar(10)
   address     String?   @db.VarChar(200)
@@ -439,7 +451,7 @@ model MarriageService {
   id                    String    @id @db.VarChar(20)
   date                  DateTime
   groomIsMember         Boolean   @default(true)
-  groomMemberId         String?   @db.VarChar(20)
+  groomMemberId         String?   @db.VarChar(36)
   groomName             String    @db.VarChar(50)
   groomNamePrefix       String?   @db.VarChar(10)
   groomFatherName       String?   @db.VarChar(50)
@@ -453,7 +465,7 @@ model MarriageService {
   groomWitnessNamePrefix String?  @db.VarChar(10)
   groomWitnessAddress   String?   @db.VarChar(200)
   brideIsMember         Boolean   @default(true)
-  brideMemberId         String?   @db.VarChar(20)
+  brideMemberId         String?   @db.VarChar(36)
   brideName             String    @db.VarChar(50)
   brideNamePrefix       String?   @db.VarChar(10)
   brideFatherName       String?   @db.VarChar(50)
