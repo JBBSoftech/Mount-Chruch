@@ -130,18 +130,36 @@ const parseList = (value) => {
 
 const emptyRole = () => ({ name: '', isMember: null, memberId: null, prefix: '' });
 
-// Used for leadBy / PrayerLeadby / vision-fasting song, worship, prayer
+
 const normalizeRoleList = (value) => {
   if (!value) return [emptyRole()];
+
   const entries = parseList(value);
   if (!Array.isArray(entries)) return [emptyRole()];
-  const result = entries.map((item) =>
-    typeof item === 'string'
-      ? { ...emptyRole(), name: item.trim() }
-      : { name: item?.name || '', isMember: item?.isMember === true, memberId: item?.memberId || null, prefix: item?.prefix || '' }
-  );
+
+  const result = entries.map((item) => {
+    if (typeof item === 'string') {
+      return {
+        ...emptyRole(),
+        name: item.trim(),
+        isMember: null,
+      };
+    }
+
+    return {
+      name: item?.name || '',
+      isMember:
+        item?.isMember === true ? true :
+        item?.isMember === false ? false :
+        null,
+      memberId: item?.memberId || null,
+      prefix: item?.prefix || '',
+    };
+  });
+
   return result.length ? result : [emptyRole()];
 };
+
 
 // Used for song, worship, songAndWorship
 const normalizeNameList = (value) => {
@@ -395,6 +413,7 @@ function RoleListField({ field, items, onChange, suggest, active, setActive, fas
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       {items.map((v, idx) => {
+        console.log('Role item:', idx, v.isMember, v);
         const key = `${field.name}_${idx}`;
         const search = (q) => { setActive(key); suggest.search(q); };
         return (
@@ -434,11 +453,11 @@ function RoleListField({ field, items, onChange, suggest, active, setActive, fas
               />
             )}
             footer={(
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: fasting ? 0 : 10 }}>
-                <button type="button" className="btn btn-outline btn-sm" title="Add" style={S.roleBtn}
-                  onClick={() => onChange([...items, { name: '', isMember: true, memberId: null, prefix: '' }])}>+</button>
+              <div style={{ display: 'flex',justifyContent: 'flex-end', gap: 8, marginTop: fasting ? 0 : 0 }}>
+                <button type="button" className="btn btn-outline btn-sm" title="Add"  style={{ ...S.roleBtn, marginTop: 10 }}
+                  onClick={() => onChange([...items, { name: '', isMember: null, memberId: null, prefix: '' }])}>+</button>
                 {items.length > 1 && (
-                  <button type="button" className="btn btn-outline btn-sm" title="Remove" style={S.roleBtn}
+                  <button type="button" className="btn btn-outline btn-sm" title="Remove"  style={{ ...S.roleBtn, marginTop: 10 }}
                     onClick={() => { onChange(items.filter((_, i) => i !== idx)); suggest.setShow(false); setActive(null); }}>−</button>
                 )}
               </div>
