@@ -413,7 +413,6 @@ function RoleListField({ field, items, onChange, suggest, active, setActive, fas
   return (
     <div style={{ display: 'grid', gap: 12 }}>
       {items.map((v, idx) => {
-        console.log('Role item:', idx, v.isMember, v);
         const key = `${field.name}_${idx}`;
         const search = (q) => { setActive(key); suggest.search(q); };
         return (
