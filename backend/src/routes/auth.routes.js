@@ -6,7 +6,11 @@ const multer = require("multer");
 const path = require("path");
 const prisma = require("../config/db");
 const { protect } = require("../middleware/auth.middleware");
-const { uploadToS3, deleteFromS3, getPresignedUrl } = require("../utils/s3Upload");
+const {
+  uploadToS3,
+  deleteFromS3,
+  getPresignedUrl,
+} = require("../utils/s3Upload");
 const { cacheGet, cacheSet } = require("../config/redis");
 
 const profilePhotoUpload = multer({
@@ -39,7 +43,11 @@ async function safeGet(key) {
     if (raw === null || raw === undefined) return null;
     if (raw === "null" || raw === "undefined") return null;
     if (typeof raw === "string") {
-      try { return JSON.parse(raw); } catch { return raw; }
+      try {
+        return JSON.parse(raw);
+      } catch {
+        return raw;
+      }
     }
     return raw;
   } catch {
@@ -99,8 +107,8 @@ async function resolveAllowedServiceKeys(user) {
     const serviceArray = Array.isArray(raw)
       ? raw
       : raw && typeof raw === "object" && Array.isArray(raw.serviceKeys)
-      ? raw.serviceKeys
-      : null;
+        ? raw.serviceKeys
+        : null;
 
     if (Array.isArray(serviceArray)) {
       return serviceArray
@@ -143,7 +151,7 @@ function signToken(user) {
   return jwt.sign(
     { id: user.id, role: user.role, churchId: user.churchId },
     process.env.JWT_SECRET,
-    { expiresIn: "7d" }
+    { expiresIn: "7d" },
   );
 }
 
@@ -191,15 +199,21 @@ router.post("/register", async (req, res, next) => {
     }
 
     if (role !== "SUPER_ADMIN" && !churchId) {
-      return res.status(400).json({ message: "Church ID is required for this role" });
+      return res
+        .status(400)
+        .json({ message: "Church ID is required for this role" });
     }
 
     if (role === "SUPER_ADMIN" && !churchId) {
-      return res.status(400).json({ message: "Church ID is required for Super Admin users" });
+      return res
+        .status(400)
+        .json({ message: "Church ID is required for Super Admin users" });
     }
 
     if (churchId) {
-      const church = await prisma.churches.findUnique({ where: { id: churchId } });
+      const church = await prisma.churches.findUnique({
+        where: { id: churchId },
+      });
       if (!church) {
         return res.status(400).json({ message: "Church not found" });
       }
@@ -239,7 +253,10 @@ router.post("/register", async (req, res, next) => {
 // POST /api/auth/login
 router.post("/login", async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || "")
+      .trim()
+      .toLowerCase();
+    const { password } = req.body;
 
     const user = await prisma.user.findUnique({
       where: { email },
@@ -257,14 +274,14 @@ router.post("/login", async (req, res, next) => {
     });
 
     if (!user) {
-      console.warn('Login failed: user not found:', email);
+      console.warn("Login failed: user not found:", email);
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
     const passwordMatch = await bcrypt.compare(password, user.password);
 
     if (!passwordMatch) {
-      console.warn('Login failed: invalid credentials for:', email);
+      console.warn("Login failed: invalid credentials for:", email);
       return res.status(401).json({ message: "Invalid credentials" });
     }
 
@@ -272,32 +289,39 @@ router.post("/login", async (req, res, next) => {
       return res.status(403).json({ message: "Account is disabled" });
     }
 
-    const [allowedServiceKeys, userWithChurch, superAdminEmail] = await Promise.all([
-      resolveAllowedServiceKeys(user),
-      user.role !== "SYSTEM_ADMIN" && user.churchId
-        ? prisma.user.findUnique({ where: { id: user.id }, select: USER_WITH_CHURCH_SELECT })
-        : Promise.resolve({
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            isActive: user.isActive,
-            churchId: user.churchId,
-            photo: user.photo,
-            enabledServices: user.enabledServices,
-            churches: null,
-          }),
-      resolveSuperAdminEmail(user.churchId),
-    ]);
+    const [allowedServiceKeys, userWithChurch, superAdminEmail] =
+      await Promise.all([
+        resolveAllowedServiceKeys(user),
+        user.role !== "SYSTEM_ADMIN" && user.churchId
+          ? prisma.user.findUnique({
+              where: { id: user.id },
+              select: USER_WITH_CHURCH_SELECT,
+            })
+          : Promise.resolve({
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              role: user.role,
+              isActive: user.isActive,
+              churchId: user.churchId,
+              photo: user.photo,
+              enabledServices: user.enabledServices,
+              churches: null,
+            }),
+        resolveSuperAdminEmail(user.churchId),
+      ]);
 
     const token = signToken(user);
-    console.log('Login successful:', email);
+    console.log("Login successful:", email);
     res.json({
-      user: buildAuthUserPayload(userWithChurch, { superAdminEmail, allowedServiceKeys }),
+      user: buildAuthUserPayload(userWithChurch, {
+        superAdminEmail,
+        allowedServiceKeys,
+      }),
       token,
     });
   } catch (err) {
-    console.error('Login process failed:', err.message);
+    console.error("Login process failed:", err.message);
     next(err);
   }
 });
@@ -330,30 +354,34 @@ router.post("/secure-login", async (req, res, next) => {
       return res.status(403).json({ message: "Account is disabled" });
     }
 
-    const [allowedServiceKeys, userWithChurch, superAdminEmail] = await Promise.all([
-      resolveAllowedServiceKeys(user),
-      user.role !== "SYSTEM_ADMIN" && user.churchId
-        ? prisma.user.findUnique({
-            where: { id: user.id }, // ✅ FIXED: was `{ email }` — use id always
-            select: USER_WITH_CHURCH_SELECT,
-          })
-        : Promise.resolve({
-            id: user.id,
-            name: user.name,
-            email: user.email,
-            role: user.role,
-            isActive: user.isActive,
-            churchId: user.churchId,
-            photo: user.photo,
-            enabledServices: user.enabledServices,
-            churches: null,
-          }),
-      resolveSuperAdminEmail(user.churchId),
-    ]);
+    const [allowedServiceKeys, userWithChurch, superAdminEmail] =
+      await Promise.all([
+        resolveAllowedServiceKeys(user),
+        user.role !== "SYSTEM_ADMIN" && user.churchId
+          ? prisma.user.findUnique({
+              where: { id: user.id }, // ✅ FIXED: was `{ email }` — use id always
+              select: USER_WITH_CHURCH_SELECT,
+            })
+          : Promise.resolve({
+              id: user.id,
+              name: user.name,
+              email: user.email,
+              role: user.role,
+              isActive: user.isActive,
+              churchId: user.churchId,
+              photo: user.photo,
+              enabledServices: user.enabledServices,
+              churches: null,
+            }),
+        resolveSuperAdminEmail(user.churchId),
+      ]);
 
     const token = signToken(user);
     res.json({
-      user: buildAuthUserPayload(userWithChurch, { superAdminEmail, allowedServiceKeys }),
+      user: buildAuthUserPayload(userWithChurch, {
+        superAdminEmail,
+        allowedServiceKeys,
+      }),
       token,
     });
   } catch (err) {
@@ -370,7 +398,8 @@ router.get("/me", protect, async (req, res, next) => {
     });
 
     if (!user) return res.status(401).json({ message: "Not authorized" });
-    if (user.isActive === false) return res.status(403).json({ message: "Account is disabled" });
+    if (user.isActive === false)
+      return res.status(403).json({ message: "Account is disabled" });
 
     const [allowedServiceKeys, token, superAdminEmail] = await Promise.all([
       resolveAllowedServiceKeys(user),
@@ -441,7 +470,10 @@ router.post(
         try {
           await deleteFromS3(existing.photo);
         } catch (deleteErr) {
-          console.error("Old profile photo deletion failed:", deleteErr.message);
+          console.error(
+            "Old profile photo deletion failed:",
+            deleteErr.message,
+          );
         }
       }
 
@@ -464,7 +496,7 @@ router.post(
       }
       next(err);
     }
-  }
+  },
 );
 
 module.exports = router;

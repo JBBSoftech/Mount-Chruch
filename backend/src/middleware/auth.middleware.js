@@ -10,21 +10,29 @@ const protect = async (req, res, next) => {
 
     const dbUser = await prisma.user.findUnique({
       where: { id: decoded.id },
-      select: { id: true, role: true, churchId: true, isActive: true },
+      select: {
+        id: true,
+        role: true,
+        churchId: true,
+        isActive: true,
+        enabledServices: true,
+        churches: { select: { isActive: true } },
+      },
     });
 
     if (!dbUser) {
       return res.status(401).json({ message: "Not authorized" });
     }
 
-    if (dbUser.isActive === false) {
-      return res.status(403).json({ message: "Account is disabled" });
+    if (dbUser.churches && dbUser.churches.isActive === false) {
+      return res.status(403).json({ message: "Church is disabled" });
     }
 
     req.user = {
       id: dbUser.id,
       role: dbUser.role,
       churchId: dbUser.churchId,
+      enabledServices: dbUser.enabledServices || [],
     };
     next();
   } catch {
@@ -54,36 +62,39 @@ const systemAdminOnly = (req, res, next) => {
 const churchAccess = (req, res, next) => {
   // Super admins can access any church if specified in query params
   // Regular users can only access their own church
-  if (req.user?.role === 'SUPER_ADMIN') {
+  if (req.user?.role === "SYSTEM_ADMIN") {
     // If churchId is provided in query params, use it
     // Otherwise, use the user's churchId
     const raw = req.query.churchId;
-    const q = raw === undefined || raw === null ? '' : String(raw).trim();
-    const validQueryChurchId = q && q !== 'null' && q !== 'undefined' ? q : '';
+    const q = raw === undefined || raw === null ? "" : String(raw).trim();
+    const validQueryChurchId = q && q !== "null" && q !== "undefined" ? q : "";
     req.churchId = validQueryChurchId || req.user?.churchId;
   } else {
     // Regular users can only access their own church
     req.churchId = req.user?.churchId;
   }
-  
+
   if (!req.churchId) {
     return res.status(400).json({ message: "Church context required" });
   }
-  
+
   next();
 };
 
 // Middleware to check if user has access to specific church
 const churchMemberOnly = (req, res, next) => {
-  if (req.user?.role === 'SUPER_ADMIN') {
+  if (req.user?.role === "SUPER_ADMIN") {
     return next(); // Super admins can access any church
   }
-  
+
   // Check if the requested church matches user's church
-  if (req.user?.churchId !== req.params.churchId && req.user?.churchId !== req.query.churchId) {
+  if (
+    req.user?.churchId !== req.params.churchId &&
+    req.user?.churchId !== req.query.churchId
+  ) {
     return res.status(403).json({ message: "Access denied to this church" });
   }
-  
+
   next();
 };
 
@@ -92,18 +103,18 @@ const withChurchFilter = (req, res, next) => {
   if (!req.churchId) {
     return res.status(400).json({ message: "Church context required" });
   }
-  
+
   // Add church filter to query parameters
   req.churchFilter = { churchId: req.churchId };
   next();
 };
 
-module.exports = { 
-  protect, 
-  adminOnly, 
-  superAdminOnly, 
+module.exports = {
+  protect,
+  adminOnly,
+  superAdminOnly,
   systemAdminOnly,
   churchAccess,
   churchMemberOnly,
-  withChurchFilter
+  withChurchFilter,
 };

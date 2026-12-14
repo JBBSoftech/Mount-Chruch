@@ -1,4 +1,3 @@
-
 const fs = require("fs");
 const path = require("path");
 
@@ -21,7 +20,14 @@ const uploadToS3 = async (file, folder = "images") => {
 
     ensureDirectory(targetDir);
 
-    const extension = path.extname(file.originalname) || ".jpg";
+    const extByMime = {
+      "image/jpeg": ".jpg",
+      "image/png": ".png",
+      "image/gif": ".gif",
+      "image/webp": ".webp",
+    };
+    const extension = extByMime[file.mimetype];
+    if (!extension) throw new Error("Unsupported image type");
     const filename = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}${extension}`;
 
     const filePath = path.join(targetDir, filename);
@@ -39,7 +45,11 @@ const uploadToS3 = async (file, folder = "images") => {
 // Never attempt to delete production S3 objects.
 const deleteFromS3 = async (fileUrl) => {
   try {
-    if (!fileUrl || fileUrl.includes("amazonaws.com") || fileUrl.includes(".s3.")) {
+    if (
+      !fileUrl ||
+      fileUrl.includes("amazonaws.com") ||
+      fileUrl.includes(".s3.")
+    ) {
       console.warn("Skipping deletion of non-local file");
       return false;
     }

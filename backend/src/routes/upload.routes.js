@@ -1,4 +1,3 @@
-
 const express = require("express");
 const router = express.Router();
 const multer = require("multer");
@@ -27,21 +26,24 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage,
   limits: { fileSize: 10 * 1024 * 1024 },
+
   fileFilter: (req, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
 
-    const allowedExt = /\.(jpeg|jpg|png|gif|webp|svg|heic|heif|pdf|doc|docx)$/i;
+    const allowedExt = /\.(jpeg|jpg|png|gif|webp|heic|heif|pdf|doc|docx)$/i;
     const isAllowedByExt = allowedExt.test(ext);
 
     const isAllowedByMime =
-      (typeof file.mimetype === "string" && file.mimetype.startsWith("image/")) ||
+      (typeof file.mimetype === "string" &&
+        file.mimetype.startsWith("image/") &&
+        file.mimetype !== "image/svg+xml") ||
       [
         "application/pdf",
         "application/msword",
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
       ].includes(file.mimetype);
 
-    if (isAllowedByExt || isAllowedByMime) {
+    if (isAllowedByExt && isAllowedByMime) {
       return cb(null, true);
     }
 
@@ -51,43 +53,112 @@ const upload = multer({
   },
 });
 
-// Missionary report upload — local storage only.
-router.post("/missionary-report", protect, upload.single("file"), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ message: "No file uploaded" });
+const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5 MB
+
+const isImageFile = (file) => {
+  return (
+    (typeof file.mimetype === "string" && file.mimetype.startsWith("image/")) ||
+    /\.(jpeg|jpg|png|gif|webp|svg|heic|heif)$/i.test(file.originalname)
+  );
+};
+
+const enforceImageSizeLimit = (req, res, next) => {
+  const files = [...(req.file ? [req.file] : []), ...(req.files || [])];
+
+  const oversizedImages = files.filter(
+    (file) => isImageFile(file) && file.size > MAX_IMAGE_SIZE,
+  );
+
+  if (oversizedImages.length > 0) {
+    files.forEach((file) => {
+      if (file.path && fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+      }
+    });
+
+    return res.status(413).json({
+      message:
+        "Image size must not exceed 5 MB. Please choose a smaller image.",
+    });
   }
 
-  res.json({
-    url: `/uploads/${req.file.filename}`,
-    filename: req.file.originalname,
-  });
-});
+  next();
+};
+// Missionary report upload — local storage only.
+
+router.post(
+  "/missionary-report",
+  protect,
+  (req, res, next) => {
+    upload.single("file")(req, res, (err) => {
+      if (err) {
+        if (
+          err instanceof multer.MulterError &&
+          err.code === "LIMIT_FILE_SIZE"
+        ) {
+          return res.status(413).json({
+            message:
+              "File exceeds the allowed upload size. Images: 5 MB maximum; documents: 10 MB maximum.",
+          });
+        }
+
+        return res.status(err.statusCode || 500).json({
+          message: err.message || "File upload failed.",
+        });
+      }
+
+      enforceImageSizeLimit(req, res, next);
+    });
+  },
+  (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
+
+    res.json({
+      url: `/uploads/${req.file.filename}`,
+      filename: req.file.originalname,
+    });
+  },
+);
 
 // Single file upload — local storage only.
-router.post("/single", protect, upload.single("file"), (req, res) => {
-  if (!req.file) {
-    return res.status(400).json({ message: "No file uploaded" });
-  }
+router.post(
+  "/single",
+  protect,
+  upload.single("file"),
+  enforceImageSizeLimit,
+  (req, res) => {
+    if (!req.file) {
+      return res.status(400).json({ message: "No file uploaded" });
+    }
 
-  res.json({
-    url: `/uploads/${req.file.filename}`,
-    filename: req.file.originalname,
-  });
-});
+    res.json({
+      url: `/uploads/${req.file.filename}`,
+      filename: req.file.originalname,
+    });
+  },
+);
 
 // Multiple file upload — local storage only.
-router.post("/multiple", protect, upload.array("files", 10), (req, res) => {
-  if (!req.files?.length) {
-    return res.status(400).json({ message: "No files uploaded" });
-  }
+router.post(
+  "/multiple",
+  protect,
+  upload.array("files", 10),
+  enforceImageSizeLimit,
+  (req, res) => {
+    if (!req.files?.length) {
+      return res.status(400).json({ message: "No files uploaded" });
+    }
 
-  res.json(
-    req.files.map((file) => ({
-      url: `/uploads/${file.filename}`,
-      filename: file.originalname,
-    }))
-  );
-});
+    res.json(
+      req.files.map((file) => ({
+        url: `/uploads/${file.filename}`,
+        filename: file.originalname,
+      })),
+    );
+  },
+);
 
 // Local files do not need S3 presigned URLs.
 router.get("/presigned-url", protect, (req, res) => {
@@ -162,7 +233,20 @@ router.get("/image-base64", protect, (req, res) => {
 
 // Handle Multer errors.
 router.use((err, req, res, next) => {
-  if (err && (err.name === "MulterError" || err.statusCode === 400)) {
+  if (err instanceof multer.MulterError) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({
+        message:
+          "File exceeds the allowed upload size. Images: 5 MB maximum; documents: 10 MB maximum.",
+      });
+    }
+
+    return res.status(400).json({
+      message: err.message || "Upload failed",
+    });
+  }
+
+  if (err && err.statusCode === 400) {
     return res.status(400).json({
       message: err.message || "Upload failed",
     });

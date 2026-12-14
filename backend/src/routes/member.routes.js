@@ -1,14 +1,20 @@
 const express = require("express");
 const router = express.Router();
+const enforceImageSizeLimit = require("../middleware/imageSize.middleware");
 const prisma = require("../config/db");
-const { protect, churchAccess, withChurchFilter } = require("../middleware/auth.middleware");
+const {
+  protect,
+  churchAccess,
+  withChurchFilter,
+} = require("../middleware/auth.middleware");
 
 // ────────────────────────────────────────────────────────────
 // UTILITY FUNCTIONS
 // ────────────────────────────────────────────────────────────
 
 const safeJsonArray = (v) => (Array.isArray(v) ? v : []);
-const safeJsonObject = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+const safeJsonObject = (v) =>
+  v && typeof v === "object" && !Array.isArray(v) ? v : {};
 
 let memberColumnsCache = null;
 let memberColumnsCacheAt = 0;
@@ -16,7 +22,11 @@ const MEMBER_COLUMNS_CACHE_TTL_MS = 0;
 
 const getMemberColumns = async () => {
   const now = Date.now();
-  if (false && memberColumnsCache && now - memberColumnsCacheAt < MEMBER_COLUMNS_CACHE_TTL_MS) {
+  if (
+    false &&
+    memberColumnsCache &&
+    now - memberColumnsCacheAt < MEMBER_COLUMNS_CACHE_TTL_MS
+  ) {
     return memberColumnsCache;
   }
 
@@ -63,7 +73,7 @@ const toDateOnlyISO = (date) => {
 const parseDateDDMMYYYY = (dateStr) => {
   if (!dateStr) return null;
   if (dateStr instanceof Date) return dateStr;
-  
+
   if (typeof dateStr === "string" && dateStr.match(/^\d{2}-\d{2}-\d{4}$/)) {
     const parts = dateStr.split("-");
     const day = parseInt(parts[0], 10);
@@ -74,14 +84,14 @@ const parseDateDDMMYYYY = (dateStr) => {
       return date;
     }
   }
-  
+
   const date = new Date(dateStr);
   return Number.isNaN(date.getTime()) ? null : date;
 };
 
 const hasNotificationForMilestone = (notifications, milestoneId) =>
   safeJsonArray(notifications).some(
-    (n) => n && n.milestoneId === milestoneId && n.status === "pending"
+    (n) => n && n.milestoneId === milestoneId && n.status === "pending",
   );
 
 const upsertPendingNotification = ({ notifications, memberId, milestone }) => {
@@ -163,7 +173,8 @@ const getNowInIST = () => {
 
 const isAug1IST = (ist) => ist && ist.month === 8 && ist.day === 1;
 
-const isJune1 = (d) => d && d.getMonth && d.getMonth() === 5 && d.getDate() === 1;
+const isJune1 = (d) =>
+  d && d.getMonth && d.getMonth() === 5 && d.getDate() === 1;
 
 const wasMemberCreatedBeforeDate = (createdAt, year, month, day) => {
   if (!createdAt) return false;
@@ -179,8 +190,10 @@ const wasMemberCreatedBeforeDate = (createdAt, year, month, day) => {
 const buildEducationTracking = (data, existingMember) => {
   const now = new Date();
   const istNow = getNowInIST();
-  const educationType = data.educationType ?? existingMember?.educationType ?? null;
-  const currentLevel = data.currentLevel ?? existingMember?.currentLevel ?? null;
+  const educationType =
+    data.educationType ?? existingMember?.educationType ?? null;
+  const currentLevel =
+    data.currentLevel ?? existingMember?.currentLevel ?? null;
   const educationYearLevel =
     data.educationYearLevel !== undefined
       ? data.educationYearLevel
@@ -202,7 +215,8 @@ const buildEducationTracking = (data, existingMember) => {
     return { milestones, notifications, educationData };
   }
 
-  const educationStatus = data.educationStatus ?? existingMember?.educationStatus ?? null;
+  const educationStatus =
+    data.educationStatus ?? existingMember?.educationStatus ?? null;
   if (educationStatus && String(educationStatus).toLowerCase() === "fail") {
     return { milestones, notifications, educationData };
   }
@@ -214,7 +228,12 @@ const buildEducationTracking = (data, existingMember) => {
     const levelNum = parseSchoolLevelNumber(currentLevel);
     const yearNow = now.getFullYear();
     const canPromoteThisJune = isJune(now) && lastPromotionYear !== yearNow;
-    const memberExistedBeforeJune1 = wasMemberCreatedBeforeDate(existingMember?.createdAt, yearNow, 6, 1);
+    const memberExistedBeforeJune1 = wasMemberCreatedBeforeDate(
+      existingMember?.createdAt,
+      yearNow,
+      6,
+      1,
+    );
 
     schoolData.currentLevel = currentLevel;
 
@@ -227,7 +246,7 @@ const buildEducationTracking = (data, existingMember) => {
         if (levelNum === 10 && newLevel === 11) {
           const tenthMilestoneId = `school-10th-${existingMember?.id || "new"}`;
           const existingTenth = safeJsonArray(milestones).find(
-            (m) => m && m.id === tenthMilestoneId
+            (m) => m && m.id === tenthMilestoneId,
           );
           const status = existingTenth?.status || "pending";
           if (status === "pending") {
@@ -254,7 +273,7 @@ const buildEducationTracking = (data, existingMember) => {
 
         const twelfthMilestoneId = `school-12th-${existingMember?.id || "new"}`;
         const existingTwelfth = safeJsonArray(milestones).find(
-          (m) => m && m.id === twelfthMilestoneId
+          (m) => m && m.id === twelfthMilestoneId,
         );
         const status = existingTwelfth?.status || "pending";
         if (status === "pending") {
@@ -284,7 +303,8 @@ const buildEducationTracking = (data, existingMember) => {
   // ── Diploma Education ──
   if (educationType === "Diploma") {
     const diplomaData = { ...(educationData.diploma || {}) };
-    const lastAugPromotionYear = Number(diplomaData.lastAugPromotionYear) || null;
+    const lastAugPromotionYear =
+      Number(diplomaData.lastAugPromotionYear) || null;
     const duration =
       courseDuration !== null && courseDuration !== undefined
         ? Number(courseDuration)
@@ -296,12 +316,28 @@ const buildEducationTracking = (data, existingMember) => {
 
     diplomaData.courseName = currentLevel;
     diplomaData.durationYears = Number.isFinite(duration) ? duration : null;
-    diplomaData.currentYearLevel = Number.isFinite(yearLevelNum) ? yearLevelNum : null;
+    diplomaData.currentYearLevel = Number.isFinite(yearLevelNum)
+      ? yearLevelNum
+      : null;
 
-    const memberExistedBeforeAug1 = wasMemberCreatedBeforeDate(existingMember?.createdAt, istNow.year, 8, 1);
+    const memberExistedBeforeAug1 = wasMemberCreatedBeforeDate(
+      existingMember?.createdAt,
+      istNow.year,
+      8,
+      1,
+    );
 
-    if (isAug1IST(istNow) && istNow.year && lastAugPromotionYear !== istNow.year && memberExistedBeforeAug1) {
-      if (Number.isFinite(duration) && duration > 0 && Number.isFinite(yearLevelNum)) {
+    if (
+      isAug1IST(istNow) &&
+      istNow.year &&
+      lastAugPromotionYear !== istNow.year &&
+      memberExistedBeforeAug1
+    ) {
+      if (
+        Number.isFinite(duration) &&
+        duration > 0 &&
+        Number.isFinite(yearLevelNum)
+      ) {
         if (yearLevelNum < duration) {
           diplomaData.currentYearLevel = yearLevelNum + 1;
           diplomaData.lastAugPromotionYear = istNow.year;
@@ -309,7 +345,7 @@ const buildEducationTracking = (data, existingMember) => {
           diplomaData.lastAugPromotionYear = istNow.year;
           const diplomaMilestoneId = `diploma-complete-${existingMember?.id || "new"}`;
           const existing = safeJsonArray(milestones).find(
-            (m) => m && m.id === diplomaMilestoneId
+            (m) => m && m.id === diplomaMilestoneId,
           );
           const status = existing?.status || "pending";
           if (status === "pending") {
@@ -343,7 +379,8 @@ const buildEducationTracking = (data, existingMember) => {
   // ── College Education ──
   if (educationType === "College") {
     const collegeData = { ...(educationData.college || {}) };
-    const lastAugPromotionYear = Number(collegeData.lastAugPromotionYear) || null;
+    const lastAugPromotionYear =
+      Number(collegeData.lastAugPromotionYear) || null;
     const duration =
       courseDuration !== null && courseDuration !== undefined
         ? Number(courseDuration)
@@ -355,12 +392,28 @@ const buildEducationTracking = (data, existingMember) => {
 
     collegeData.degreeName = currentLevel;
     collegeData.durationYears = Number.isFinite(duration) ? duration : null;
-    collegeData.currentYearLevel = Number.isFinite(yearLevelNum) ? yearLevelNum : null;
+    collegeData.currentYearLevel = Number.isFinite(yearLevelNum)
+      ? yearLevelNum
+      : null;
 
-    const memberExistedBeforeAug1 = wasMemberCreatedBeforeDate(existingMember?.createdAt, istNow.year, 8, 1);
+    const memberExistedBeforeAug1 = wasMemberCreatedBeforeDate(
+      existingMember?.createdAt,
+      istNow.year,
+      8,
+      1,
+    );
 
-    if (isAug1IST(istNow) && istNow.year && lastAugPromotionYear !== istNow.year && memberExistedBeforeAug1) {
-      if (Number.isFinite(duration) && duration > 0 && Number.isFinite(yearLevelNum)) {
+    if (
+      isAug1IST(istNow) &&
+      istNow.year &&
+      lastAugPromotionYear !== istNow.year &&
+      memberExistedBeforeAug1
+    ) {
+      if (
+        Number.isFinite(duration) &&
+        duration > 0 &&
+        Number.isFinite(yearLevelNum)
+      ) {
         if (yearLevelNum < duration) {
           collegeData.currentYearLevel = yearLevelNum + 1;
           collegeData.lastAugPromotionYear = istNow.year;
@@ -368,7 +421,7 @@ const buildEducationTracking = (data, existingMember) => {
           collegeData.lastAugPromotionYear = istNow.year;
           const collegeMilestoneId = `college-complete-${existingMember?.id || "new"}`;
           const existing = safeJsonArray(milestones).find(
-            (m) => m && m.id === collegeMilestoneId
+            (m) => m && m.id === collegeMilestoneId,
           );
           const status = existing?.status || "pending";
           if (status === "pending") {
@@ -410,7 +463,7 @@ const buildEducationTracking = (data, existingMember) => {
 
     const milestoneDate = new Date(milestone.date);
     const daysPast = Math.ceil(
-      (now.getTime() - milestoneDate.getTime()) / (1000 * 60 * 60 * 24)
+      (now.getTime() - milestoneDate.getTime()) / (1000 * 60 * 60 * 24),
     );
     if (daysPast > 30) return false;
 
@@ -418,7 +471,9 @@ const buildEducationTracking = (data, existingMember) => {
   });
 
   notifications = notifications.filter((n) => n && typeof n === "object");
-  milestones = safeJsonArray(milestones).filter((m) => m && typeof m === "object");
+  milestones = safeJsonArray(milestones).filter(
+    (m) => m && typeof m === "object",
+  );
 
   return {
     milestones,
@@ -462,7 +517,7 @@ const hydrateEducationNotifications = async ({ churchFilter }) => {
         educationStatus: m.educationStatus,
         nextStep: m.nextStep,
       },
-      m
+      m,
     );
 
     const nextNotifications = safeJsonArray(built.notifications);
@@ -476,11 +531,13 @@ const hydrateEducationNotifications = async ({ churchFilter }) => {
     const nextDiplomaYearLevel = built.educationData?.diploma?.currentYearLevel;
     const nextCollegeYearLevel = built.educationData?.college?.currentYearLevel;
     const nextEducationYearLevel =
-      m.educationType === "Diploma" && Number.isFinite(Number(nextDiplomaYearLevel))
+      m.educationType === "Diploma" &&
+      Number.isFinite(Number(nextDiplomaYearLevel))
         ? Number(nextDiplomaYearLevel)
-        : m.educationType === "College" && Number.isFinite(Number(nextCollegeYearLevel))
-        ? Number(nextCollegeYearLevel)
-        : m.educationYearLevel;
+        : m.educationType === "College" &&
+            Number.isFinite(Number(nextCollegeYearLevel))
+          ? Number(nextCollegeYearLevel)
+          : m.educationYearLevel;
 
     const notificationsChanged =
       JSON.stringify(nextNotifications) !== JSON.stringify(prevNotifications);
@@ -493,7 +550,8 @@ const hydrateEducationNotifications = async ({ churchFilter }) => {
     const levelChanged =
       String(nextCurrentLevel || "") !== String(m.currentLevel || "");
     const eduYearLevelChanged =
-      String(nextEducationYearLevel || "") !== String(m.educationYearLevel || "");
+      String(nextEducationYearLevel || "") !==
+      String(m.educationYearLevel || "");
     const changed =
       notificationsChanged ||
       milestonesChanged ||
@@ -513,7 +571,7 @@ const hydrateEducationNotifications = async ({ churchFilter }) => {
             educationYearLevel: nextEducationYearLevel,
             lastUpdated: new Date(),
           },
-        })
+        }),
       );
     }
   }
@@ -524,6 +582,7 @@ const hydrateEducationNotifications = async ({ churchFilter }) => {
 // ────────────────────────────────────────────────────────────
 // EDUCATION NOTIFICATION ROUTES
 // ────────────────────────────────────────────────────────────
+router.use(enforceImageSizeLimit);
 
 // GET pending education notifications (for dashboard bell)
 router.get(
@@ -573,7 +632,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // POST update milestone status / next step from a notification action
@@ -609,13 +668,14 @@ router.post(
 
       if (String(member.occupation || "").toUpperCase() !== "STUDENT") {
         return res.status(400).json({
-          message: "Education functionality is available only for Student occupation",
+          message:
+            "Education functionality is available only for Student occupation",
         });
       }
 
       const { milestones, notifications, educationData } = member;
       const milestoneIndex = milestones.findIndex(
-        (m) => m && m.id === req.params.milestoneId
+        (m) => m && m.id === req.params.milestoneId,
       );
       if (milestoneIndex < 0) {
         return res.status(404).json({ message: "Milestone not found" });
@@ -624,7 +684,9 @@ router.post(
       const milestone = { ...milestones[milestoneIndex] };
       const notifIndex = notifications.findIndex(
         (n) =>
-          n && n.milestoneId === req.params.milestoneId && n.status === "pending"
+          n &&
+          n.milestoneId === req.params.milestoneId &&
+          n.status === "pending",
       );
       const notif = notifIndex >= 0 ? { ...notifications[notifIndex] } : null;
 
@@ -637,7 +699,7 @@ router.post(
           where: { id: member.id },
           data: {
             milestones: milestones.map((m, idx) =>
-              idx === milestoneIndex ? milestone : m
+              idx === milestoneIndex ? milestone : m,
             ),
             notifications: notif
               ? notifications.map((n, idx) => (idx === notifIndex ? notif : n))
@@ -682,14 +744,14 @@ router.post(
           {
             ...member,
             milestones: milestones.map((m, idx) =>
-              idx === milestoneIndex ? milestone : m
+              idx === milestoneIndex ? milestone : m,
             ),
             notifications: notif
               ? notifications.map((n, idx) => (idx === notifIndex ? notif : n))
               : notifications,
             educationData: nextEducationData,
             nextStep: computedNextStep,
-          }
+          },
         );
 
         const updated = await prisma.member.update({
@@ -734,18 +796,22 @@ router.post(
             educationStatus: member.educationStatus,
             nextStep: nextStep || null,
           },
-          member
+          member,
         );
 
         if (notifIndex >= 0) {
-          notifications[notifIndex] = { ...notifications[notifIndex], status: "completed" };
+          notifications[notifIndex] = {
+            ...notifications[notifIndex],
+            status: "completed",
+          };
         }
 
         const updated = await prisma.member.update({
           where: { id: member.id },
           data: {
             milestones: built.milestones,
-            notifications: notifIndex >= 0 ? notifications : built.notifications,
+            notifications:
+              notifIndex >= 0 ? notifications : built.notifications,
             educationData:
               extra && typeof extra === "object"
                 ? {
@@ -764,7 +830,7 @@ router.post(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ────────────────────────────────────────────────────────────
@@ -802,6 +868,7 @@ router.get(
           churchId: true,
           memberType: true,
           firstName: true,
+          firstNamePrefix: true,
           lastName: true,
           offeringsTotal: true,
           relationship: true,
@@ -840,7 +907,7 @@ router.get(
               familyIdNo: true,
               headName: true,
               familyPhoto: true,
-            }
+            },
           },
           isDeceased: true,
           createdAt: true,
@@ -850,10 +917,10 @@ router.get(
       });
 
       const memberIdsForOfferings = Array.from(
-        new Set((members || []).map((m) => m.id).filter(Boolean))
+        new Set((members || []).map((m) => m.id).filter(Boolean)),
       );
       const familyIds = Array.from(
-        new Set((members || []).map((m) => m.familyId).filter(Boolean))
+        new Set((members || []).map((m) => m.familyId).filter(Boolean)),
       );
 
       // Parallelize the two independent queries
@@ -885,11 +952,11 @@ router.get(
                 familyPhoto: true,
               },
             })
-          : []
+          : [],
       ]);
 
       const latestOfferingTypeByMemberId = new Map(
-        (latestOfferingRows || []).map((o) => [o.memberId, o.offeringType])
+        (latestOfferingRows || []).map((o) => [o.memberId, o.offeringType]),
       );
 
       const familyById = new Map((families || []).map((f) => [f.id, f]));
@@ -899,12 +966,12 @@ router.get(
           ...m,
           lastOfferingType: latestOfferingTypeByMemberId.get(m.id) || null,
           family: familyById.get(m.familyId) || null,
-        }))
+        })),
       );
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET member suggestions for typeahead
@@ -918,7 +985,7 @@ router.get(
       const q = String(req.query.q || "").trim();
       const take = Math.min(
         Math.max(Number.parseInt(String(req.query.take || "10"), 10) || 10, 1),
-        25
+        25,
       );
 
       const where = {
@@ -954,8 +1021,7 @@ router.get(
           family: {
             select: {
               headName: true,
-              headNamePrefix: true,
-            }
+            },
           },
         },
         orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
@@ -978,12 +1044,12 @@ router.get(
           taluk: m.taluk,
           pincode: m.pincode,
           family: m.family,
-        }))
+        })),
       );
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET birthday count for current month
@@ -1020,7 +1086,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET wedding anniversary count for current month
@@ -1069,11 +1135,13 @@ router.get(
         console.error("Service data retrieval failed:", error.message);
       }
 
-      res.json({ count: anniversaryMembers.length + marriageServicesThisMonth });
+      res.json({
+        count: anniversaryMembers.length + marriageServicesThisMonth,
+      });
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET detailed birthday list for current month
@@ -1113,7 +1181,7 @@ router.get(
           const dob = new Date(member.dob);
           const age = currentYear - dob.getFullYear();
           const birthDate = `${String(dob.getDate()).padStart(2, "0")}-${String(
-            dob.getMonth() + 1
+            dob.getMonth() + 1,
           ).padStart(2, "0")}-${dob.getFullYear()}`;
 
           return {
@@ -1135,7 +1203,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET detailed anniversary list for current month
@@ -1175,7 +1243,7 @@ router.get(
           const weddingDate = new Date(member.dateOfWedding);
           const years = currentYear - weddingDate.getFullYear();
           const anniversaryDate = `${String(weddingDate.getDate()).padStart(2, "0")}-${String(
-            weddingDate.getMonth() + 1
+            weddingDate.getMonth() + 1,
           ).padStart(2, "0")}-${weddingDate.getFullYear()}`;
 
           return {
@@ -1197,9 +1265,7 @@ router.get(
             id: true,
             date: true,
             groomName: true,
-            groomNamePrefix: true,
             brideName: true,
-            brideNamePrefix: true,
           },
           orderBy: { date: "asc" },
         });
@@ -1212,11 +1278,14 @@ router.get(
           })
           .map((service) => {
             const serviceDate = new Date(service.date);
-            const groomPrefix = service.groomNamePrefix || "";
-            const bridePrefix = service.brideNamePrefix || "";
-            const displayName = `${groomPrefix} ${service.groomName} & ${bridePrefix} ${service.brideName}`.trim();
+            const person = (p) => {
+              const o = Array.isArray(p) ? p[0] : p;
+              return [o?.prefix, o?.name].filter(Boolean).join(" ");
+            };
+            const displayName =
+              `${person(service.groomName)} & ${person(service.brideName)}`.trim();
             const serviceDateFormatted = `${String(serviceDate.getDate()).padStart(2, "0")}-${String(
-              serviceDate.getMonth() + 1
+              serviceDate.getMonth() + 1,
             ).padStart(2, "0")}-${serviceDate.getFullYear()}`;
 
             return {
@@ -1233,19 +1302,20 @@ router.get(
         console.error("Service data retrieval failed:", error.message);
       }
 
-      const allWeddings = [...anniversaryMembers, ...marriageServicesThisMonth].sort(
-        (a, b) => {
-          const dateA = parseInt(a.date.split("-")[0]);
-          const dateB = parseInt(b.date.split("-")[0]);
-          return dateA - dateB;
-        }
-      );
+      const allWeddings = [
+        ...anniversaryMembers,
+        ...marriageServicesThisMonth,
+      ].sort((a, b) => {
+        const dateA = parseInt(a.date.split("-")[0]);
+        const dateB = parseInt(b.date.split("-")[0]);
+        return dateA - dateB;
+      });
 
       res.json(allWeddings);
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET single member
@@ -1311,7 +1381,6 @@ router.get(
               id: true,
               familyIdNo: true,
               headName: true,
-              headNamePrefix: true,
               gender: true,
               familyPhoto: true,
             },
@@ -1321,7 +1390,9 @@ router.get(
       });
 
       if (!member) {
-        return res.status(404).json({ type: 'error', message: "Member not found" });
+        return res
+          .status(404)
+          .json({ type: "error", message: "Member not found" });
       }
 
       let updatedBy = null;
@@ -1341,7 +1412,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // POST create member (public - for shared form link)
@@ -1493,8 +1564,10 @@ router.post(
       const data = { ...req.body, ...req.churchFilter };
 
       if (data.dob) data.dob = parseDateDDMMYYYY(data.dob);
-      if (data.dateOfWedding) data.dateOfWedding = parseDateDDMMYYYY(data.dateOfWedding);
-      if (data.dateOfBaptism) data.dateOfBaptism = parseDateDDMMYYYY(data.dateOfBaptism);
+      if (data.dateOfWedding)
+        data.dateOfWedding = parseDateDDMMYYYY(data.dateOfWedding);
+      if (data.dateOfBaptism)
+        data.dateOfBaptism = parseDateDDMMYYYY(data.dateOfBaptism);
 
       if (data.courseDuration !== undefined) {
         if (data.courseDuration === null || data.courseDuration === "") {
@@ -1506,7 +1579,10 @@ router.post(
       }
 
       if (data.educationYearLevel !== undefined) {
-        if (data.educationYearLevel === null || data.educationYearLevel === "") {
+        if (
+          data.educationYearLevel === null ||
+          data.educationYearLevel === ""
+        ) {
           data.educationYearLevel = null;
         } else {
           const n = Number(data.educationYearLevel);
@@ -1565,7 +1641,8 @@ router.post(
           memberId: memberId,
           updatedAt: new Date(),
         };
-        const filteredData = await filterMemberDataToExistingColumns(dataWithId);
+        const filteredData =
+          await filterMemberDataToExistingColumns(dataWithId);
         filteredData.memberId = dataWithId.memberId;
 
         return await tx.member.create({
@@ -1578,7 +1655,7 @@ router.post(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // PUT update member
@@ -1592,8 +1669,10 @@ router.put(
       const data = { ...req.body };
 
       if (data.dob) data.dob = parseDateDDMMYYYY(data.dob);
-      if (data.dateOfWedding) data.dateOfWedding = parseDateDDMMYYYY(data.dateOfWedding);
-      if (data.dateOfBaptism) data.dateOfBaptism = parseDateDDMMYYYY(data.dateOfBaptism);
+      if (data.dateOfWedding)
+        data.dateOfWedding = parseDateDDMMYYYY(data.dateOfWedding);
+      if (data.dateOfBaptism)
+        data.dateOfBaptism = parseDateDDMMYYYY(data.dateOfBaptism);
 
       if (data.courseDuration !== undefined) {
         if (data.courseDuration === null || data.courseDuration === "") {
@@ -1605,7 +1684,10 @@ router.put(
       }
 
       if (data.educationYearLevel !== undefined) {
-        if (data.educationYearLevel === null || data.educationYearLevel === "") {
+        if (
+          data.educationYearLevel === null ||
+          data.educationYearLevel === ""
+        ) {
           data.educationYearLevel = null;
         } else {
           const n = Number(data.educationYearLevel);
@@ -1634,13 +1716,18 @@ router.put(
       }
 
       const nextOccupation =
-        data.occupation !== undefined ? data.occupation : existingMember.occupation;
+        data.occupation !== undefined
+          ? data.occupation
+          : existingMember.occupation;
       if (String(nextOccupation || "").toUpperCase() === "STUDENT") {
         const built = buildEducationTracking(data, existingMember);
         data.educationData = built.educationData;
         data.milestones = built.milestones;
         data.notifications = built.notifications;
       }
+      ["id", "churchId", "memberId", "createdAt", "offeringsTotal"].forEach(
+        (k) => delete data[k],
+      );
       data.lastUpdated = new Date();
       data.updatedById = req.user.id;
 
@@ -1661,7 +1748,7 @@ router.put(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // DELETE member
@@ -1686,7 +1773,7 @@ router.delete(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ────────────────────────────────────────────────────────────
@@ -1712,7 +1799,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // GET offering totals by offeringType for a member
@@ -1739,12 +1826,12 @@ router.get(
         (rows || []).map((r) => ({
           offeringType: r.offeringType,
           totalAmount: r._sum?.totalAmount || 0,
-        }))
+        })),
       );
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ────────────────────────────────────────────────────────────
@@ -1785,7 +1872,7 @@ router.get(
       console.error("Pending members retrieval failed:", err.message);
       next(err);
     }
-  }
+  },
 );
 
 // GET specific pending member (Preview)
@@ -1813,7 +1900,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // POST approve pending member (move to Member table)
@@ -1824,10 +1911,7 @@ router.post(
   withChurchFilter,
   async (req, res, next) => {
     try {
-      console.log(
-        "Initiating pending member approval:",
-        req.params.id
-      );
+      console.log("Initiating pending member approval:", req.params.id);
 
       const pendingMember = await prisma.pendingMember.findFirst({
         where: {
@@ -1856,7 +1940,10 @@ router.post(
         });
 
         if (!family?.familyIdNo) {
-          console.warn("Family validation failed during approval:", pendingMember.familyId);
+          console.warn(
+            "Family validation failed during approval:",
+            pendingMember.familyId,
+          );
           const err = new Error("Family not found");
           err.statusCode = 404;
           throw err;
@@ -1903,7 +1990,7 @@ router.post(
           "firstName",
           "firstNamePrefix",
           "lastName",
-          "lastNamePrefix",
+          "fatherName",
           "relationship",
           "gender",
           "status",
@@ -1987,10 +2074,17 @@ router.post(
         member: member,
       });
     } catch (err) {
-      console.error("Member approval failed:", err.message);
+      console.error("========== MEMBER APPROVAL ERROR ==========");
+      console.error(err);
+      console.error("Error name:", err.name);
+      console.error("Error code:", err.code);
+      console.error("Error meta:", err.meta);
+      console.error("Error message:", err.message);
+      console.error("============================================");
+
       next(err);
     }
-  }
+  },
 );
 
 // POST decline pending member (delete)
@@ -2001,10 +2095,7 @@ router.post(
   withChurchFilter,
   async (req, res, next) => {
     try {
-      console.log(
-        "Initiating pending member decline:",
-        req.params.id
-      );
+      console.log("Initiating pending member decline:", req.params.id);
 
       const pendingMember = await prisma.pendingMember.findFirst({
         where: {
@@ -2038,7 +2129,7 @@ router.post(
       console.error("Pending member decline failed:", err.message);
       next(err);
     }
-  }
+  },
 );
 
 module.exports = router;

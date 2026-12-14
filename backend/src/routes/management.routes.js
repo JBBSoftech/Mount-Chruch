@@ -3,45 +3,45 @@ const router = express.Router();
 const prisma = require("../config/db");
 const { protect } = require("../middleware/auth.middleware");
 
- const crypto = require("crypto");
+const crypto = require("crypto");
 
- const toNullableString = (v) => {
-   if (v === undefined || v === null) return null;
-   if (typeof v !== "string") return String(v);
-   const s = v.trim();
-   return s === "" ? null : s;
- };
+const toNullableString = (v) => {
+  if (v === undefined || v === null) return null;
+  if (typeof v !== "string") return String(v);
+  const s = v.trim();
+  return s === "" ? null : s;
+};
 
- const truncateNullable = (v, maxLen) => {
-   const s = toNullableString(v);
-   if (s === null) return null;
-   return s.length > maxLen ? s.slice(0, maxLen) : s;
- };
+const truncateNullable = (v, maxLen) => {
+  const s = toNullableString(v);
+  if (s === null) return null;
+  return s.length > maxLen ? s.slice(0, maxLen) : s;
+};
 
- const genId20 = () => crypto.randomBytes(16).toString("base64url").slice(0, 20);
+const genId20 = () => crypto.randomBytes(16).toString("base64url").slice(0, 20);
 
- const sanitizeMainMinister = (body, { withId } = { withId: false }) => {
-   const data = {
-     isMember: body.isMember === undefined ? undefined : Boolean(body.isMember),
-     memberId: truncateNullable(body.memberId, 20),
-     ministerName: truncateNullable(body.ministerName, 100),
-     designation: truncateNullable(body.designation, 100),
-     phone: truncateNullable(body.phone, 20),
-     email: truncateNullable(body.email, 50),
-     isActive: body.isActive === undefined ? undefined : Boolean(body.isActive),
-     churchId: truncateNullable(body.churchId, 20),
-     // Non-member fields
-     firstName: truncateNullable(body.firstName, 100),
-     lastName: truncateNullable(body.lastName, 100),
-     gender: truncateNullable(body.gender, 20),
-     birthdayDate: body.birthdayDate ? new Date(body.birthdayDate) : null,
-     weddingDate: body.weddingDate ? new Date(body.weddingDate) : null,
-     baptismDate: body.baptismDate ? new Date(body.baptismDate) : null,
-     address: truncateNullable(body.address, 255),
-     contactNo: truncateNullable(body.contactNo, 20),
-   };
+const sanitizeMainMinister = (body, { withId } = { withId: false }) => {
+  const data = {
+    isMember: body.isMember === undefined ? undefined : Boolean(body.isMember),
+    memberId: truncateNullable(body.memberId, 20),
+    ministerName: truncateNullable(body.ministerName, 100),
+    designation: truncateNullable(body.designation, 100),
+    phone: truncateNullable(body.phone, 20),
+    email: truncateNullable(body.email, 50),
+    isActive: body.isActive === undefined ? undefined : Boolean(body.isActive),
+    churchId: truncateNullable(body.churchId, 20),
+    // Non-member fields
+    firstName: truncateNullable(body.firstName, 100),
+    lastName: truncateNullable(body.lastName, 100),
+    gender: truncateNullable(body.gender, 20),
+    birthdayDate: body.birthdayDate ? new Date(body.birthdayDate) : null,
+    weddingDate: body.weddingDate ? new Date(body.weddingDate) : null,
+    baptismDate: body.baptismDate ? new Date(body.baptismDate) : null,
+    address: truncateNullable(body.address, 255),
+    contactNo: truncateNullable(body.contactNo, 20),
+  };
 
-   if (withId) data.id = genId20();
+  if (withId) data.id = genId20();
 
   // Remove undefined keys so Prisma uses defaults when appropriate
   Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]);
@@ -118,23 +118,25 @@ const buildCrud = (model, options = {}) => {
   r.post("/", protect, async (req, res, next) => {
     try {
       let data = req.body;
-      if (model === "mainMinister") data = sanitizeMainMinister(req.body, { withId: true });
-      if (model === "prayerRoomMinister") data = sanitizePrayerRoomMinister(req.body, { withId: true });
+      if (model === "mainMinister")
+        data = sanitizeMainMinister(req.body, { withId: true });
+      if (model === "prayerRoomMinister")
+        data = sanitizePrayerRoomMinister(req.body, { withId: true });
 
       if (req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
         data.churchId = req.user.churchId;
       }
-      
+
       // Add updatedAt timestamp for models that require it
       if (model === "mainMinister" || model === "prayerRoomMinister") {
         data.updatedAt = new Date();
         // Add updatedById to track who created/updated the record
         data.updatedById = req.user?.id;
       }
-      
+
       // Debug: Log the data being sent to database
       console.log(`Creating ${model} with data:`, data);
-      console.log('Field lengths:', {
+      console.log("Field lengths:", {
         id: data.id?.length || 0,
         memberId: data.memberId?.length || 0,
         churchId: data.churchId?.length || 0,
@@ -142,9 +144,9 @@ const buildCrud = (model, options = {}) => {
         designation: data.designation?.length || 0,
         phone: data.phone?.length || 0,
         email: data.email?.length || 0,
-        updatedById: data.updatedById?.length || 0
+        updatedById: data.updatedById?.length || 0,
       });
-      
+
       const item = await prisma[model].create({
         data: data,
         include: options.include,
@@ -152,7 +154,7 @@ const buildCrud = (model, options = {}) => {
       res.status(201).json(item);
     } catch (err) {
       console.error(`Error creating ${model}:`, err);
-      console.error('Request body:', req.body);
+      console.error("Request body:", req.body);
       next(err);
     }
   });
@@ -160,8 +162,10 @@ const buildCrud = (model, options = {}) => {
   r.put("/:id", protect, async (req, res, next) => {
     try {
       let data = req.body;
-      if (model === "mainMinister") data = sanitizeMainMinister(req.body, { withId: false });
-      if (model === "prayerRoomMinister") data = sanitizePrayerRoomMinister(req.body, { withId: false });
+      if (model === "mainMinister")
+        data = sanitizeMainMinister(req.body, { withId: false });
+      if (model === "prayerRoomMinister")
+        data = sanitizePrayerRoomMinister(req.body, { withId: false });
 
       if (req.user?.role !== "SYSTEM_ADMIN") {
         delete data.churchId;
@@ -206,6 +210,13 @@ const buildCrud = (model, options = {}) => {
 
   return r;
 };
+const scopeWhere = (req, id) => {
+  const where = { id };
+  if (req.user?.role === "SYSTEM_ADMIN") return where;
+  if (model === "mainMinisterAttendance") where.churchId = req.user.churchId;
+  else where.PrayerRoomMinister = { churchId: req.user.churchId };
+  return where;
+};
 
 const buildAttendanceCrud = (model) => {
   const r = express.Router();
@@ -216,17 +227,18 @@ const buildAttendanceCrud = (model) => {
       const where = {};
 
       // Only add churchId filter for models that support it
-      const modelsWithChurchId = ["mainMinisterAttendance"];
-      if (modelsWithChurchId.includes(model) && req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
-        where.churchId = req.user.churchId;
+      if (req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
+        if (model === "mainMinisterAttendance")
+          where.churchId = req.user.churchId;
+        else where.PrayerRoomMinister = { churchId: req.user.churchId };
       }
 
       if (ministerId) where.ministerId = ministerId;
       if (date) {
         // Handle DD-MM-YYYY format from frontend
         let d;
-        if (typeof date === 'string' && date.includes('-')) {
-          const parts = date.split('-');
+        if (typeof date === "string" && date.includes("-")) {
+          const parts = date.split("-");
           if (parts.length === 3) {
             // Check if it's DD-MM-YYYY format (day first)
             const day = parseInt(parts[0], 10);
@@ -244,11 +256,11 @@ const buildAttendanceCrud = (model) => {
         } else {
           d = new Date(date);
         }
-        
+
         if (isNaN(d.getTime())) {
           return res.status(400).json({ message: "Invalid date format" });
         }
-        
+
         const next = new Date(d);
         next.setDate(next.getDate() + 1);
         where.date = { gte: d, lt: next };
@@ -270,17 +282,21 @@ const buildAttendanceCrud = (model) => {
       if (data.date) data.date = new Date(data.date);
 
       const isMainMinisterModel = model === "mainMinisterAttendance";
-      
+
       // Only add churchId if the model supports it (mainMinisterAttendance)
-      if (isMainMinisterModel && req.user?.churchId && data.churchId === undefined) {
+      if (
+        isMainMinisterModel &&
+        req.user?.churchId &&
+        data.churchId === undefined
+      ) {
         data.churchId = req.user.churchId;
       }
-      
+
       // Add ID for models that require it (PrayerRoomMinisterAttendance)
       if (model === "prayerRoomMinisterAttendance" && !data.id) {
         data.id = crypto.randomBytes(16).toString("base64url").slice(0, 20);
       }
-      
+
       // Add updatedById to track who created the record
       data.updatedById = req.user?.id;
       const item = await prisma[model].create({ data });
@@ -297,14 +313,14 @@ const buildAttendanceCrud = (model) => {
         return res.status(400).json({ message: "Records array is required" });
       }
 
-      const processedRecords = records.map(record => {
+      const processedRecords = records.map((record) => {
         const data = { ...record };
         if (data.date) {
           // Convert to date only (YYYY-MM-DD) to match @db.Date schema
           // Handle DD-MM-YYYY format from frontend
           let dateObj;
-          if (typeof data.date === 'string' && data.date.includes('-')) {
-            const parts = data.date.split('-');
+          if (typeof data.date === "string" && data.date.includes("-")) {
+            const parts = data.date.split("-");
             if (parts.length === 3) {
               // Check if it's DD-MM-YYYY format (day first)
               const day = parseInt(parts[0], 10);
@@ -323,12 +339,12 @@ const buildAttendanceCrud = (model) => {
           } else {
             dateObj = new Date(data.date);
           }
-          
+
           if (isNaN(dateObj.getTime())) {
             throw new Error(`Invalid date format: ${data.date}`);
           }
-          
-          data.date = dateObj.toISOString().split('T')[0];
+
+          data.date = dateObj.toISOString().split("T")[0];
         }
         if (req.user?.churchId && data.churchId === undefined) {
           data.churchId = req.user.churchId;
@@ -342,9 +358,9 @@ const buildAttendanceCrud = (model) => {
         if (model === "mainMinisterAttendance") {
           data.updatedById = req.user?.id;
         }
-        
+
         // Debug logging to identify issue
-        console.log('Processing attendance record:', {
+        console.log("Processing attendance record:", {
           id: data.id,
           idLength: data.id?.length || 0,
           ministerId: data.ministerId,
@@ -353,9 +369,9 @@ const buildAttendanceCrud = (model) => {
           absentReasonLength: data.absentReason?.length || 0,
           date: data.date,
           dateType: typeof data.date,
-          updatedById: data.updatedById?.length || 0
+          updatedById: data.updatedById?.length || 0,
         });
-        
+
         return data;
       });
 
@@ -363,10 +379,10 @@ const buildAttendanceCrud = (model) => {
       const results = [];
       for (const record of processedRecords) {
         try {
-          console.log('Attempting save for record:', record);
+          console.log("Attempting save for record:", record);
           const attendanceDate = new Date(record.date);
           const isMainMinisterModel = model === "mainMinisterAttendance";
-          
+
           // Build where clause based on model type
           const findWhereClause = isMainMinisterModel
             ? {
@@ -378,7 +394,7 @@ const buildAttendanceCrud = (model) => {
                 ministerId: record.ministerId,
                 date: attendanceDate,
               };
-          
+
           const existing = await prisma[model].findFirst({
             where: findWhereClause,
           });
@@ -389,12 +405,12 @@ const buildAttendanceCrud = (model) => {
               present: record.present,
               absentReason: record.absentReason,
             };
-            
+
             // Only add updatedById for models that support it (mainMinisterAttendance)
             if (isMainMinisterModel && record.updatedById) {
               updateData.updatedById = record.updatedById;
             }
-            
+
             result = await prisma[model].update({
               where: { id: existing.id },
               data: updateData,
@@ -407,32 +423,35 @@ const buildAttendanceCrud = (model) => {
               present: record.present,
               absentReason: record.absentReason,
             };
-            
+
             // Only add churchId if the model supports it (mainMinisterAttendance)
             if (isMainMinisterModel && record.churchId) {
               createData.churchId = record.churchId;
             }
-            
+
             // Only add updatedById for models that support it (mainMinisterAttendance)
             if (isMainMinisterModel && record.updatedById) {
               createData.updatedById = record.updatedById;
             }
-            
+
             result = await prisma[model].create({ data: createData });
           }
           results.push(result);
         } catch (err) {
-          console.error('Error in upsert for record:', record);
-          console.error('Field lengths:', {
+          console.error("Error in upsert for record:", record);
+          console.error("Field lengths:", {
             id: `${record.id} (${record.id?.length || 0})`,
             ministerId: `${record.ministerId} (${record.ministerId?.length || 0})`,
-            absentReason: `${record.absentReason} (${record.absentReason?.length || 0})`
+            absentReason: `${record.absentReason} (${record.absentReason?.length || 0})`,
           });
           throw err;
         }
       }
 
-      res.status(201).json({ message: "Attendance saved successfully", count: results.length });
+      res.status(201).json({
+        message: "Attendance saved successfully",
+        count: results.length,
+      });
     } catch (err) {
       console.error("Bulk attendance error:", err);
       next(err);
@@ -445,8 +464,14 @@ const buildAttendanceCrud = (model) => {
       if (data.date) data.date = new Date(data.date);
       // Add updatedById to track who updated the record
       data.updatedById = req.user?.id;
-      const item = await prisma[model].update({ where: { id: req.params.id }, data });
-      res.json(item);
+      delete data.id;
+      delete data.churchId;
+      const result = await prisma[model].updateMany({
+        where: scopeWhere(req, req.params.id),
+        data,
+      });
+      if (!result.count) return res.status(404).json({ message: "Not found" });
+      res.json(result);
     } catch (err) {
       next(err);
     }
@@ -454,7 +479,10 @@ const buildAttendanceCrud = (model) => {
 
   r.delete("/:id", protect, async (req, res, next) => {
     try {
-      await prisma[model].delete({ where: { id: req.params.id } });
+      const result = await prisma[model].deleteMany({
+        where: scopeWhere(req, req.params.id),
+      });
+      if (!result.count) return res.status(404).json({ message: "Not found" });
       res.json({ message: "Deleted" });
     } catch (err) {
       next(err);
@@ -466,83 +494,107 @@ const buildAttendanceCrud = (model) => {
 
 router.use(
   "/main-ministers",
-  buildCrud("mainMinister", { orderBy: { ministerName: "asc" } })
+  buildCrud("mainMinister", { orderBy: { ministerName: "asc" } }),
 );
-router.use("/main-minister-attendance", buildAttendanceCrud("mainMinisterAttendance"));
-router.use("/main-ministers/attendance", buildAttendanceCrud("mainMinisterAttendance"));
+router.use(
+  "/main-minister-attendance",
+  buildAttendanceCrud("mainMinisterAttendance"),
+);
+router.use(
+  "/main-ministers/attendance",
+  buildAttendanceCrud("mainMinisterAttendance"),
+);
 
 router.use(
   "/prayer-room-ministers",
   buildCrud("prayerRoomMinister", {
     include: { PrayerRoomMinisterAttendance: true },
     orderBy: { ministerName: "asc" },
-  })
+  }),
 );
-router.use("/prayer-room-minister-attendance", buildAttendanceCrud("prayerRoomMinisterAttendance"));
-router.use("/prayer-room-ministers/attendance", buildAttendanceCrud("prayerRoomMinisterAttendance"));
+router.use(
+  "/prayer-room-minister-attendance",
+  buildAttendanceCrud("prayerRoomMinisterAttendance"),
+);
+router.use(
+  "/prayer-room-ministers/attendance",
+  buildAttendanceCrud("prayerRoomMinisterAttendance"),
+);
 
 // Add date range endpoint for attendance exports
-router.get("/prayer-room-minister-attendance/range", protect, async (req, res, next) => {
-  try {
-    const { startDate, endDate } = req.query;
-    
-    if (!startDate || !endDate) {
-      return res.status(400).json({ message: "startDate and endDate are required" });
-    }
-    
-    const where = {
-      date: {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+router.get(
+  "/prayer-room-minister-attendance/range",
+  protect,
+  async (req, res, next) => {
+    try {
+      const { startDate, endDate } = req.query;
+
+      if (!startDate || !endDate) {
+        return res
+          .status(400)
+          .json({ message: "startDate and endDate are required" });
       }
-    };
-    
-    if (req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
-      where.PrayerRoomMinister = {
-        churchId: req.user.churchId
+
+      const where = {
+        date: {
+          gte: new Date(startDate),
+          lte: new Date(endDate),
+        },
       };
+
+      if (req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
+        where.PrayerRoomMinister = {
+          churchId: req.user.churchId,
+        };
+      }
+
+      const items = await prisma.prayerRoomMinisterAttendance.findMany({
+        where,
+        orderBy: { date: "desc" },
+      });
+
+      res.json(items);
+    } catch (err) {
+      next(err);
     }
-    
-    const items = await prisma.prayerRoomMinisterAttendance.findMany({
-      where,
-      orderBy: { date: "desc" },
-    });
-    
-    res.json(items);
-  } catch (err) {
-    next(err);
-  }
-});
+  },
+);
 
 // Add date range endpoint for main minister attendance exports
-router.get("/main-minister-attendance/range", protect, async (req, res, next) => {
-  try {
-    const { startDate, endDate } = req.query;
-    
-    if (!startDate || !endDate) {
-      return res.status(400).json({ message: "startDate and endDate are required" });
-    }
-    
-    const where = {
-      date: {
-        gte: new Date(startDate),
-        lte: new Date(endDate)
+router.get(
+  "/main-minister-attendance/range",
+  protect,
+  async (req, res, next) => {
+    try {
+      const { startDate, endDate } = req.query;
+
+      if (!startDate || !endDate) {
+        return res
+          .status(400)
+          .json({ message: "startDate and endDate are required" });
       }
-    };
-    
-    if (req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
-      where.churchId = req.user.churchId;
+
+      const where = {
+        date: {
+          gte: new Date(startDate),
+          lte: new Date(endDate),
+        },
+      };
+
+      if (req.user?.role !== "SYSTEM_ADMIN" && req.user?.churchId) {
+        where.churchId = req.user.churchId;
+      }
+
+      const items = await prisma.mainMinisterAttendance.findMany({
+        where,
+        orderBy: { date: "desc" },
+      });
+
+      res.json(items);
+    } catch (err) {
+      next(err);
     }
-    
-    const items = await prisma.mainMinisterAttendance.findMany({
-      where,
-      orderBy: { date: "desc" },
-    });
-    
-    res.json(items);
-  } catch (err) {
-    next(err);
-  }
-});
+  },
+);
 
 module.exports = router;

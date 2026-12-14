@@ -4,11 +4,19 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const prisma = require("../config/db");
-const { protect, superAdminOnly, systemAdminOnly } = require("../middleware/auth.middleware");
+const {
+  protect,
+  superAdminOnly,
+  systemAdminOnly,
+} = require("../middleware/auth.middleware");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
-const { uploadToS3, deleteFromS3, getPresignedUrl } = require("../utils/s3Upload");
+const {
+  uploadToS3,
+  deleteFromS3,
+  getPresignedUrl,
+} = require("../utils/s3Upload");
 
 const ADMIN_ROLES = ["SYSTEM_ADMIN", "SUPER_ADMIN", "ADMIN"];
 
@@ -79,7 +87,11 @@ const logoUpload = multer({
     ) {
       cb(null, true);
     } else {
-      cb(new Error("Only image files (jpeg, jpg, png, gif, webp) are allowed for logos"));
+      cb(
+        new Error(
+          "Only image files (jpeg, jpg, png, gif, webp) are allowed for logos",
+        ),
+      );
     }
   },
 });
@@ -107,7 +119,15 @@ async function generateNextChurchId(prismaClient) {
 // ---------------------------------------------------------------------------
 router.post("/create-admin", protect, async (req, res, next) => {
   try {
-    const { name, email, password, role, responsibility, churchId, serviceKeys } = req.body;
+    const {
+      name,
+      email,
+      password,
+      role,
+      responsibility,
+      churchId,
+      serviceKeys,
+    } = req.body;
 
     if (!email || !password) {
       console.warn("Admin creation validation failed: missing required fields");
@@ -145,8 +165,11 @@ router.post("/create-admin", protect, async (req, res, next) => {
       return res.status(400).json({ message: "Invalid role specified" });
     }
 
-    const exists = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-    if (exists) return res.status(400).json({ message: "Email already registered" });
+    const exists = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+    if (exists)
+      return res.status(400).json({ message: "Email already registered" });
 
     let targetChurchId;
 
@@ -184,15 +207,15 @@ router.post("/create-admin", protect, async (req, res, next) => {
     // Merge explicit serviceKeys with any coreFeatures flags
     const coreFeatures = req.body.coreFeatures || {};
     const coreFeatureKeys = Object.keys(coreFeatures).filter(
-      (key) => coreFeatures[key] === true
+      (key) => coreFeatures[key] === true,
     );
     const allKeys = [...new Set([...keys, ...coreFeatureKeys])];
 
     // Validate that at least one service is selected for admin (not super admin)
     if (finalRole === "ADMIN" && allKeys.length === 0) {
-      return res
-        .status(400)
-        .json({ message: "At least one service must be selected to create an admin" });
+      return res.status(400).json({
+        message: "At least one service must be selected to create an admin",
+      });
     }
 
     // Validate selected services against the church's enabled service catalog
@@ -209,12 +232,12 @@ router.post("/create-admin", protect, async (req, res, next) => {
         : [];
 
       const invalid = allKeys.filter(
-        (k) => !enabled.includes(k) && !ADMIN_SERVICE_ALWAYS_VALID.includes(k)
+        (k) => !enabled.includes(k) && !ADMIN_SERVICE_ALWAYS_VALID.includes(k),
       );
       if (invalid.length) {
-        return res
-          .status(400)
-          .json({ message: `Invalid services selected: ${invalid.join(", ")}` });
+        return res.status(400).json({
+          message: `Invalid services selected: ${invalid.join(", ")}`,
+        });
       }
     }
 
@@ -233,11 +256,21 @@ router.post("/create-admin", protect, async (req, res, next) => {
         isActive: true,
         updatedAt: new Date(),
       },
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
     });
 
     res.status(201).json({ message: "Admin created", user: admin });
-    console.log("Admin account created successfully:", { id: admin.id, email: admin.email, role: admin.role });
+    console.log("Admin account created successfully:", {
+      id: admin.id,
+      email: admin.email,
+      role: admin.role,
+    });
   } catch (err) {
     console.error("Admin creation failed:", {
       message: err.message,
@@ -259,7 +292,13 @@ router.get(
       const now = new Date();
       const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
-      const [totalChurches, totalLocations, superAdmins, admins, newChurchesThisMonth] = await Promise.all([
+      const [
+        totalChurches,
+        totalLocations,
+        superAdmins,
+        admins,
+        newChurchesThisMonth,
+      ] = await Promise.all([
         prisma.churches.count(),
         // Count churches that have a non-empty city value
         prisma.churches.count({
@@ -286,12 +325,12 @@ router.get(
         totalLocations,
         superAdmins,
         admins,
-        newChurchesThisMonth
+        newChurchesThisMonth,
       });
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -344,7 +383,7 @@ router.get(
       ]);
 
       const membersByChurchId = Object.fromEntries(
-        memberGroups.map((g) => [g.churchId, g._count.id])
+        memberGroups.map((g) => [g.churchId, g._count.id]),
       );
       const churchIds = new Set(churches.map((c) => c.id));
 
@@ -371,9 +410,7 @@ router.get(
           memberCount: data.memberCount,
         }))
         .filter((row) => row.count > 0)
-        .sort(
-          (a, b) => b.count - a.count || b.memberCount - a.memberCount
-        );
+        .sort((a, b) => b.count - a.count || b.memberCount - a.memberCount);
 
       res.json({
         year,
@@ -384,7 +421,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -561,7 +598,7 @@ router.put(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -604,8 +641,16 @@ router.post(
   async (req, res, next) => {
     let uploadedLogoUrl = null;
     try {
-      const { name, description, address, city, pincode, phone, email, website } =
-        req.body;
+      const {
+        name,
+        description,
+        address,
+        city,
+        pincode,
+        phone,
+        email,
+        website,
+      } = req.body;
 
       if (!name) {
         return res.status(400).json({ message: "Church name is required" });
@@ -643,7 +688,7 @@ router.post(
         try {
           const s3Url = await uploadToS3(
             req.file,
-            process.env.S3_FOLDER || "images"
+            process.env.S3_FOLDER || "images",
           );
           churchData.logo = s3Url;
           uploadedLogoUrl = s3Url;
@@ -699,7 +744,7 @@ router.post(
       }
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -739,7 +784,13 @@ router.put(
       const updatedUser = await prisma.user.update({
         where: { id: superAdminId },
         data: { password: hashedPassword },
-        select: { id: true, name: true, email: true, role: true, updatedAt: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          updatedAt: true,
+        },
       });
 
       res.json({
@@ -750,7 +801,7 @@ router.put(
       console.error("Super admin password change failed:", err.message);
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -787,14 +838,18 @@ router.put(
 
       const targetAdmin = await prisma.user.findUnique({
         where: { id: adminId },
-        select: { id: true, name: true, email: true, role: true, churchId: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          churchId: true,
+        },
       });
       if (!targetAdmin)
         return res.status(404).json({ message: "Admin not found" });
       if (targetAdmin.role !== "ADMIN")
-        return res
-          .status(400)
-          .json({ message: "Target user is not an admin" });
+        return res.status(400).json({ message: "Target user is not an admin" });
       if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
         return res.status(403).json({
           message: "You can only change passwords for admins in your church",
@@ -805,90 +860,92 @@ router.put(
       const updatedUser = await prisma.user.update({
         where: { id: adminId },
         data: { password: hashedPassword },
-        select: { id: true, name: true, email: true, role: true, updatedAt: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          updatedAt: true,
+        },
       });
 
-      res.json({ message: "Admin password changed successfully", user: updatedUser });
+      res.json({
+        message: "Admin password changed successfully",
+        user: updatedUser,
+      });
     } catch (err) {
       console.error("Admin password change failed:", err.message);
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
 // PUT /api/admin/admin-status — SUPER_ADMIN only
 // ---------------------------------------------------------------------------
-router.put(
-  "/admin-status",
-  protect,
-  superAdminOnly,
-  async (req, res, next) => {
-    try {
-      const { adminId, isActive } = req.body;
+router.put("/admin-status", protect, superAdminOnly, async (req, res, next) => {
+  try {
+    const { adminId, isActive } = req.body;
 
-      if (!adminId || typeof isActive !== "boolean") {
-        return res
-          .status(400)
-          .json({ message: "Admin ID and isActive(boolean) are required" });
-      }
-
-      const currentSuperAdmin = await prisma.user.findUnique({
-        where: { id: req.user.id },
-        select: { churchId: true },
-      });
-      if (!currentSuperAdmin.churchId) {
-        return res
-          .status(400)
-          .json({ message: "Super admin must be associated with a church" });
-      }
-
-      const targetAdmin = await prisma.user.findUnique({
-        where: { id: adminId },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          churchId: true,
-          isActive: true,
-        },
-      });
-      if (!targetAdmin)
-        return res.status(404).json({ message: "Admin not found" });
-      if (targetAdmin.role !== "ADMIN")
-        return res
-          .status(400)
-          .json({ message: "Target user is not an admin" });
-      if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
-        return res.status(403).json({
-          message: "You can only change status for admins in your church",
-        });
-      }
-
-      const updatedAdmin = await prisma.user.update({
-        where: { id: adminId },
-        data: { isActive },
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          role: true,
-          isActive: true,
-          churchId: true,
-        },
-      });
-
-      res.json({
-        message: `Admin ${isActive ? "enabled" : "disabled"} successfully`,
-        admin: updatedAdmin,
-      });
-    } catch (err) {
-      console.error("Admin status change failed:", err.message);
-      next(err);
+    if (!adminId || typeof isActive !== "boolean") {
+      return res
+        .status(400)
+        .json({ message: "Admin ID and isActive(boolean) are required" });
     }
+
+    const currentSuperAdmin = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { churchId: true },
+    });
+    if (!currentSuperAdmin.churchId) {
+      return res
+        .status(400)
+        .json({ message: "Super admin must be associated with a church" });
+    }
+
+    const targetAdmin = await prisma.user.findUnique({
+      where: { id: adminId },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        churchId: true,
+        isActive: true,
+      },
+    });
+    if (!targetAdmin)
+      return res.status(404).json({ message: "Admin not found" });
+    if (targetAdmin.role !== "ADMIN")
+      return res.status(400).json({ message: "Target user is not an admin" });
+    if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
+      return res.status(403).json({
+        message: "You can only change status for admins in your church",
+      });
+    }
+
+    const updatedAdmin = await prisma.user.update({
+      where: { id: adminId },
+      data: { isActive },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        isActive: true,
+        churchId: true,
+      },
+    });
+
+    res.json({
+      message: `Admin ${isActive ? "enabled" : "disabled"} successfully`,
+      admin: updatedAdmin,
+    });
+  } catch (err) {
+    console.error("Admin status change failed:", err.message);
+    next(err);
   }
-);
+});
 
 // ---------------------------------------------------------------------------
 // GET /api/admin/admin-services — SUPER_ADMIN only
@@ -924,7 +981,7 @@ router.get(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -955,9 +1012,7 @@ router.get(
       if (!targetAdmin)
         return res.status(404).json({ message: "Admin not found" });
       if (targetAdmin.role !== "ADMIN")
-        return res
-          .status(400)
-          .json({ message: "Target user is not an admin" });
+        return res.status(400).json({ message: "Target user is not an admin" });
       if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
         return res
           .status(403)
@@ -970,14 +1025,14 @@ router.get(
       });
 
       const serviceKeys = parseAdminEnabledServiceKeys(
-        adminUser?.enabledServices
+        adminUser?.enabledServices,
       );
 
       res.json({ adminId, serviceKeys });
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -1011,9 +1066,7 @@ router.put(
       if (!targetAdmin)
         return res.status(404).json({ message: "Admin not found" });
       if (targetAdmin.role !== "ADMIN")
-        return res
-          .status(400)
-          .json({ message: "Target user is not an admin" });
+        return res.status(400).json({ message: "Target user is not an admin" });
       if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
         return res
           .status(403)
@@ -1034,7 +1087,8 @@ router.put(
           : [];
 
         const invalid = keys.filter(
-          (k) => !enabled.includes(k) && !ADMIN_SERVICE_ALWAYS_VALID.includes(k)
+          (k) =>
+            !enabled.includes(k) && !ADMIN_SERVICE_ALWAYS_VALID.includes(k),
         );
         if (invalid.length) {
           return res.status(400).json({
@@ -1051,13 +1105,19 @@ router.put(
       if (name !== undefined && name !== null && name !== "") {
         updateData.name = name;
       }
-      if (responsibility !== undefined && responsibility !== null && responsibility !== "") {
+      if (
+        responsibility !== undefined &&
+        responsibility !== null &&
+        responsibility !== ""
+      ) {
         updateData.responsibility = responsibility;
       }
       // Handle password update - only if provided and not empty
       if (password && password.trim() !== "") {
         if (password.length < 6) {
-          return res.status(400).json({ message: "Password must be at least 6 characters" });
+          return res
+            .status(400)
+            .json({ message: "Password must be at least 6 characters" });
         }
         const hashedPassword = await bcrypt.hash(password, 10);
         updateData.password = hashedPassword;
@@ -1077,7 +1137,7 @@ router.put(
     } catch (err) {
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -1142,13 +1202,13 @@ router.put(
         },
       });
 
-      console.log('Super admin updated successfully:', updated.email);
+      console.log("Super admin updated successfully:", updated.email);
       res.json({ message: "Super admin updated successfully", user: updated });
     } catch (err) {
-      console.error('Super admin update failed:', err.message);
+      console.error("Super admin update failed:", err.message);
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
@@ -1193,11 +1253,14 @@ router.delete(
       }
 
       await prisma.$transaction(async (tx) => {
-        await tx.user.deleteMany({
-          where: { churchId, role: { in: ["ADMIN", "SUPER_ADMIN"] } },
+        await tx.user.updateMany({
+          where: { churchId },
+          data: { isActive: false },
         });
-        await tx.churchConfig.deleteMany({ where: { churchId } });
-        await tx.churches.delete({ where: { id: churchId } });
+        await tx.churches.update({
+          where: { id: churchId },
+          data: { isActive: false, updatedAt: new Date() },
+        });
       });
 
       // Best-effort logo cleanup – don't fail the response if S3 errors
@@ -1224,70 +1287,66 @@ router.delete(
       }
       next(err);
     }
-  }
+  },
 );
 
 // ---------------------------------------------------------------------------
 // DELETE /api/admin/:adminId — SUPER_ADMIN only
 // Hard-deletes the admin; falls back to disabling when FK constraints exist.
 // ---------------------------------------------------------------------------
-router.delete(
-  "/:adminId",
-  protect,
-  superAdminOnly,
-  async (req, res, next) => {
-    try {
-      const { adminId } = req.params;
+router.delete("/:adminId", protect, superAdminOnly, async (req, res, next) => {
+  try {
+    const { adminId } = req.params;
 
-      const currentSuperAdmin = await prisma.user.findUnique({
-        where: { id: req.user.id },
-        select: { churchId: true },
-      });
-      if (!currentSuperAdmin?.churchId) {
-        return res
-          .status(400)
-          .json({ message: "Super admin must be associated with a church" });
-      }
-
-      const targetAdmin = await prisma.user.findUnique({
-        where: { id: adminId },
-        select: { id: true, role: true, churchId: true },
-      });
-      if (!targetAdmin)
-        return res.status(404).json({ message: "Admin not found" });
-      if (targetAdmin.role !== "ADMIN")
-        return res
-          .status(400)
-          .json({ message: "Target user is not an admin" });
-      if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
-        return res
-          .status(403)
-          .json({ message: "You can only delete admins in your church" });
-      }
-
-      try {
-        await prisma.user.delete({ where: { id: adminId }, select: { id: true } });
-        return res.json({ message: "Admin deleted successfully", adminId });
-      } catch (deleteErr) {
-        if (deleteErr?.code === "P2003") {
-          const updated = await prisma.user.update({
-            where: { id: adminId },
-            data: { isActive: false },
-            select: { id: true, isActive: true },
-          });
-          return res.status(200).json({
-            message:
-              "Admin has related records, so it was disabled instead of deleted",
-            adminId,
-            admin: updated,
-          });
-        }
-        throw deleteErr;
-      }
-    } catch (err) {
-      next(err);
+    const currentSuperAdmin = await prisma.user.findUnique({
+      where: { id: req.user.id },
+      select: { churchId: true },
+    });
+    if (!currentSuperAdmin?.churchId) {
+      return res
+        .status(400)
+        .json({ message: "Super admin must be associated with a church" });
     }
-  }
-);
 
-module.exports = router;  
+    const targetAdmin = await prisma.user.findUnique({
+      where: { id: adminId },
+      select: { id: true, role: true, churchId: true },
+    });
+    if (!targetAdmin)
+      return res.status(404).json({ message: "Admin not found" });
+    if (targetAdmin.role !== "ADMIN")
+      return res.status(400).json({ message: "Target user is not an admin" });
+    if (targetAdmin.churchId !== currentSuperAdmin.churchId) {
+      return res
+        .status(403)
+        .json({ message: "You can only delete admins in your church" });
+    }
+
+    try {
+      await prisma.user.delete({
+        where: { id: adminId },
+        select: { id: true },
+      });
+      return res.json({ message: "Admin deleted successfully", adminId });
+    } catch (deleteErr) {
+      if (deleteErr?.code === "P2003") {
+        const updated = await prisma.user.update({
+          where: { id: adminId },
+          data: { isActive: false },
+          select: { id: true, isActive: true },
+        });
+        return res.status(200).json({
+          message:
+            "Admin has related records, so it was disabled instead of deleted",
+          adminId,
+          admin: updated,
+        });
+      }
+      throw deleteErr;
+    }
+  } catch (err) {
+    next(err);
+  }
+});
+
+module.exports = router;

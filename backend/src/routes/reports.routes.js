@@ -1,20 +1,20 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const prisma = require('../config/db');
-const { protect } = require('../middleware/auth.middleware');
+const prisma = require("../config/db");
+const { protect } = require("../middleware/auth.middleware");
 
 // Get system reports
-router.get('/system', protect, async (req, res) => {
+router.get("/system", protect, async (req, res) => {
   try {
-    const { startDate, endDate, type = 'overview' } = req.query;
+    const { startDate, endDate, type = "overview" } = req.query;
     const user = req.user;
 
     // Validate dates
     const start = new Date(startDate);
     const end = new Date(endDate);
-    
+
     if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-      return res.status(400).json({ message: 'Invalid date range' });
+      return res.status(400).json({ message: "Invalid date range" });
     }
 
     let reportData = {};
@@ -22,20 +22,20 @@ router.get('/system', protect, async (req, res) => {
     // Basic system statistics
     const totalChurches = await prisma.churches.count({
       where: {
-        isActive: true
-      }
+        isActive: true,
+      },
     });
 
     const totalMembers = await prisma.member.count({
       where: {
-        isActive: true
-      }
+        isActive: true,
+      },
     });
 
     const totalFamilies = await prisma.family.count({
       where: {
-        isActive: true
-      }
+        isActive: true,
+      },
     });
 
     // Financial data (if you have financial tables)
@@ -48,17 +48,17 @@ router.get('/system', protect, async (req, res) => {
         where: {
           date: {
             gte: start,
-            lte: end
-          }
+            lte: end,
+          },
         },
         _sum: {
-          amount: true
-        }
+          amount: true,
+        },
       });
 
       totalRevenue = donations._sum.amount || 0;
     } catch (error) {
-      console.warn('Donations table unavailable, revenue set to zero');
+      console.warn("Donations table unavailable, revenue set to zero");
     }
 
     try {
@@ -67,27 +67,35 @@ router.get('/system', protect, async (req, res) => {
         where: {
           date: {
             gte: start,
-            lte: end
-          }
+            lte: end,
+          },
         },
         _sum: {
-          amount: true
-        }
+          amount: true,
+        },
       });
 
       totalExpenses = expenses._sum.amount || 0;
     } catch (error) {
-      console.warn('Expenses table unavailable, expenses set to zero');
+      console.warn("Expenses table unavailable, expenses set to zero");
     }
 
     // Monthly statistics
     const monthlyStats = [];
     const currentDate = new Date(start);
-    
+
     while (currentDate <= end) {
-      const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
-      const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
-      
+      const monthStart = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth(),
+        1,
+      );
+      const monthEnd = new Date(
+        currentDate.getFullYear(),
+        currentDate.getMonth() + 1,
+        0,
+      );
+
       let monthRevenue = 0;
       let monthExpenses = 0;
       let newMembers = 0;
@@ -97,12 +105,12 @@ router.get('/system', protect, async (req, res) => {
           where: {
             date: {
               gte: monthStart,
-              lte: monthEnd
-            }
+              lte: monthEnd,
+            },
           },
           _sum: {
-            amount: true
-          }
+            amount: true,
+          },
         });
         monthRevenue = monthDonations._sum.amount || 0;
       } catch (error) {
@@ -114,12 +122,12 @@ router.get('/system', protect, async (req, res) => {
           where: {
             date: {
               gte: monthStart,
-              lte: monthEnd
-            }
+              lte: monthEnd,
+            },
           },
           _sum: {
-            amount: true
-          }
+            amount: true,
+          },
         });
         monthExpenses = monthExpensesData._sum.amount || 0;
       } catch (error) {
@@ -131,10 +139,10 @@ router.get('/system', protect, async (req, res) => {
           where: {
             createdAt: {
               gte: monthStart,
-              lte: monthEnd
+              lte: monthEnd,
             },
-            isActive: true
-          }
+            isActive: true,
+          },
         });
         newMembers = monthMembers;
       } catch (error) {
@@ -142,10 +150,10 @@ router.get('/system', protect, async (req, res) => {
       }
 
       monthlyStats.push({
-        month: monthStart.toLocaleString('default', { month: 'short' }),
+        month: monthStart.toLocaleString("default", { month: "short" }),
         revenue: monthRevenue,
         expenses: monthExpenses,
-        members: newMembers
+        members: newMembers,
       });
 
       currentDate.setMonth(currentDate.getMonth() + 1);
@@ -154,7 +162,7 @@ router.get('/system', protect, async (req, res) => {
     // Church breakdown
     const churchBreakdown = await prisma.churches.findMany({
       where: {
-        isActive: true
+        isActive: true,
       },
       select: {
         id: true,
@@ -163,29 +171,37 @@ router.get('/system', protect, async (req, res) => {
           select: {
             members: {
               where: {
-                isActive: true
-              }
-            }
-          }
-        }
-      }
+                isActive: true,
+              },
+            },
+          },
+        },
+      },
     });
 
-    const churchBreakdownData = churchBreakdown.map(church => ({
+    const churchBreakdownData = churchBreakdown.map((church) => ({
       name: church.name,
       members: church._count.members,
       revenue: Math.random() * 50000, // Placeholder data
-      expenses: Math.random() * 25000  // Placeholder data
+      expenses: Math.random() * 25000, // Placeholder data
     }));
 
     // Expense breakdown (placeholder data)
     const expenseBreakdown = [
-      { category: 'Salaries', amount: totalExpenses * 0.4, percentage: 40.3 },
-      { category: 'Utilities', amount: totalExpenses * 0.15, percentage: 15.3 },
-      { category: 'Maintenance', amount: totalExpenses * 0.12, percentage: 11.7 },
-      { category: 'Outreach', amount: totalExpenses * 0.1, percentage: 9.8 },
-      { category: 'Administration', amount: totalExpenses * 0.08, percentage: 7.8 },
-      { category: 'Other', amount: totalExpenses * 0.15, percentage: 15.1 }
+      { category: "Salaries", amount: totalExpenses * 0.4, percentage: 40.3 },
+      { category: "Utilities", amount: totalExpenses * 0.15, percentage: 15.3 },
+      {
+        category: "Maintenance",
+        amount: totalExpenses * 0.12,
+        percentage: 11.7,
+      },
+      { category: "Outreach", amount: totalExpenses * 0.1, percentage: 9.8 },
+      {
+        category: "Administration",
+        amount: totalExpenses * 0.08,
+        percentage: 7.8,
+      },
+      { category: "Other", amount: totalExpenses * 0.15, percentage: 15.1 },
     ];
 
     reportData = {
@@ -196,55 +212,55 @@ router.get('/system', protect, async (req, res) => {
       totalChurches,
       monthlyStats,
       churchBreakdown: churchBreakdownData,
-      expenseBreakdown
+      expenseBreakdown,
     };
 
     res.json(reportData);
   } catch (error) {
-    console.error('System report generation failed:', error.message);
-    res.status(500).json({ 
-      message: 'Error generating report',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    console.error("System report generation failed:", error.message);
+    res.status(500).json({
+      message: "Error generating report",
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 });
 
 // Get church-specific reports
-router.get('/church/:churchId', protect, async (req, res) => {
+router.get("/church/:churchId", protect, async (req, res) => {
   try {
     const { churchId } = req.params;
     const { startDate, endDate } = req.query;
 
     // Verify user has access to this church
     const user = req.user;
-    if (user.role !== 'SYSTEM_ADMIN' && user.churchId !== parseInt(churchId)) {
-      return res.status(403).json({ message: 'Access denied' });
+    if (user.role !== "SYSTEM_ADMIN" && user.churchId !== parseInt(churchId)) {
+      return res.status(403).json({ message: "Access denied" });
     }
 
     const church = await prisma.churches.findFirst({
       where: {
         id: parseInt(churchId),
-        isActive: true
-      }
+        isActive: true,
+      },
     });
 
     if (!church) {
-      return res.status(404).json({ message: 'Church not found' });
+      return res.status(404).json({ message: "Church not found" });
     }
 
     // Get church-specific statistics
     const memberCount = await prisma.member.count({
       where: {
         churchId: parseInt(churchId),
-        isActive: true
-      }
+        isActive: true,
+      },
     });
 
     const familyCount = await prisma.family.count({
       where: {
         churchId: parseInt(churchId),
-        isActive: true
-      }
+        isActive: true,
+      },
     });
 
     // Attendance data (if available)
@@ -255,45 +271,44 @@ router.get('/church/:churchId', protect, async (req, res) => {
           churchId: parseInt(churchId),
           date: {
             gte: new Date(startDate),
-            lte: new Date(endDate)
-          }
+            lte: new Date(endDate),
+          },
         },
         orderBy: {
-          date: 'asc'
-        }
+          date: "asc",
+        },
       });
     } catch (error) {
-      console.warn('Attendance table unavailable');
+      console.warn("Attendance table unavailable");
     }
 
     res.json({
       church: church,
       memberCount,
       familyCount,
-      attendanceData
+      attendanceData,
     });
-
   } catch (error) {
-    console.error('Church report generation failed:', error.message);
-    res.status(500).json({ 
-      message: 'Error generating church report',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    console.error("Church report generation failed:", error.message);
+    res.status(500).json({
+      message: "Error generating church report",
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 });
 
 // Get service counts per church for current month
-router.get('/church-services', protect, async (req, res) => {
+router.get("/church-services", protect, async (req, res) => {
   try {
     const user = req.user;
-    
+
     // Only allow SYSTEM_ADMIN and SUPER_ADMIN to access service counts
-    if (!['SYSTEM_ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
-      console.warn('Access denied for user role:', user.role);
-      return res.status(403).json({ message: 'Access denied' });
+    if (!["SYSTEM_ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+      console.warn("Access denied for user role:", user.role);
+      return res.status(403).json({ message: "Access denied" });
     }
 
-    console.log('Fetching church service counts');
+    console.log("Fetching church service counts");
 
     // Get current month start and end dates
     const now = new Date();
@@ -303,138 +318,194 @@ router.get('/church-services', protect, async (req, res) => {
     // Get all churches first
     const churches = await prisma.churches.findMany({
       where: {
-        isActive: true
+        isActive: true,
+        ...(user.role === "SUPER_ADMIN" ? { id: user.churchId } : {}),
       },
       select: {
         id: true,
-        name: true
-      }
+        name: true,
+      },
     });
 
-    console.log('Churches retrieved:', churches.length);
+    console.log("Churches retrieved:", churches.length);
 
     // Calculate service counts for each church using parallel queries
-    const churchServiceCounts = await Promise.all(churches.map(async (church) => {
-      // Parallelize all count queries for this church
-      const countPromises = [
-        prisma.sundayMountService.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.kidsService.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.youthMeeting.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.villageSundaySchool.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.prayerCell.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.service.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.promiseService.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.babyDedication.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.baptismService.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.marriageService.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0),
-        prisma.specialMeeting.count({
-          where: { churchId: church.id, date: { gte: monthStart, lte: monthEnd } }
-        }).catch(() => 0)
-      ];
+    const churchServiceCounts = await Promise.all(
+      churches.map(async (church) => {
+        // Parallelize all count queries for this church
+        const countPromises = [
+          prisma.sundayMountService
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.kidsService
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.youthBoysMeeting
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.villageSundaySchool
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.villagePrayerCell
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.service
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.promiseService
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.babyDedication
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.baptismService
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.marriageService
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+          prisma.specialMeeting
+            .count({
+              where: {
+                churchId: church.id,
+                date: { gte: monthStart, lte: monthEnd },
+              },
+            })
+            .catch(() => 0),
+        ];
 
-      const counts = await Promise.all(countPromises);
-      const totalServices = counts.reduce((sum, count) => sum + count, 0);
+        const counts = await Promise.all(countPromises);
+        const totalServices = counts.reduce((sum, count) => sum + count, 0);
 
-      return {
-        churchId: church.id,
-        totalServices
-      };
-    }));
+        return {
+          churchId: church.id,
+          totalServices,
+        };
+      }),
+    );
 
-    console.log('Church service counts calculated');
+    console.log("Church service counts calculated");
     res.json(churchServiceCounts);
-
   } catch (error) {
-    console.error('Church service counts retrieval failed:', error.message);
-    res.status(500).json({ 
-      message: 'Error fetching church service counts',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    console.error("Church service counts retrieval failed:", error.message);
+    res.status(500).json({
+      message: "Error fetching church service counts",
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 });
 
 // Get total counts for system overview
-router.get('/totals', protect, async (req, res) => {
+router.get("/totals", protect, async (req, res) => {
   try {
     const user = req.user;
-    
+
     // Only allow SYSTEM_ADMIN and SUPER_ADMIN to access total counts
-    if (!['SYSTEM_ADMIN', 'SUPER_ADMIN'].includes(user.role)) {
-      console.warn('Access denied for user role:', user.role);
-      return res.status(403).json({ message: 'Access denied' });
+    if (!["SYSTEM_ADMIN", "SUPER_ADMIN"].includes(user.role)) {
+      console.warn("Access denied for user role:", user.role);
+      return res.status(403).json({ message: "Access denied" });
     }
 
-    console.log('Fetching total counts');
+    console.log("Fetching total counts");
 
     // Get total churches count
     const totalChurches = await prisma.churches.count({
       where: {
-        isActive: true
-      }
+        isActive: true,
+      },
     });
-    console.log('Total churches count:', totalChurches);
+    console.log("Total churches count:", totalChurches);
 
     // Get total super admins count
     const totalSuperAdmins = await prisma.user.count({
       where: {
-        role: 'SUPER_ADMIN',
-        isActive: true
-      }
+        role: "SUPER_ADMIN",
+        isActive: true,
+      },
     });
-    console.log('Total super admins count:', totalSuperAdmins);
+    console.log("Total super admins count:", totalSuperAdmins);
 
     // Get total admins count
     const totalAdmins = await prisma.user.count({
       where: {
-        role: 'ADMIN',
-        isActive: true
-      }
+        role: "ADMIN",
+        isActive: true,
+      },
     });
-    console.log('Total admins count:', totalAdmins);
+    console.log("Total admins count:", totalAdmins);
 
     // Get total members count
     const totalMembers = await prisma.member.count({
       where: {
-        isDeceased: false
-      }
+        isDeceased: false,
+      },
     });
-    console.log('Total members count:', totalMembers);
+    console.log("Total members count:", totalMembers);
 
     const result = {
       totalChurches,
       totalSuperAdmins,
       totalAdmins,
-      totalMembers
+      totalMembers,
     };
-    
-    console.log('Totals calculated successfully');
-    res.json(result);
 
+    console.log("Totals calculated successfully");
+    res.json(result);
   } catch (error) {
-    console.error('Total counts retrieval failed:', error.message);
-    res.status(500).json({ 
-      message: 'Error fetching total counts',
-      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    console.error("Total counts retrieval failed:", error.message);
+    res.status(500).json({
+      message: "Error fetching total counts",
+      error: process.env.NODE_ENV === "development" ? error.message : undefined,
     });
   }
 });

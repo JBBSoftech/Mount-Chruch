@@ -1,0 +1,72 @@
+-- AlterTable
+ALTER TABLE "CareCell" ALTER COLUMN "area" SET DATA TYPE VARCHAR(100),
+ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "CryForRevival" ALTER COLUMN "bibleMeditation" SET DATA TYPE VARCHAR(800);
+
+-- AlterTable
+ALTER TABLE "DiscipleshipPrayer" ALTER COLUMN "bibleMeditation" SET DATA TYPE VARCHAR(800);
+
+-- AlterTable
+ALTER TABLE "EventPreparation" ALTER COLUMN "assignee" SET DATA TYPE VARCHAR(1000),
+ALTER COLUMN "action" SET DATA TYPE VARCHAR(800);
+
+-- AlterTable
+ALTER TABLE "FastingPrayer" ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "FastingPrayer40Days" ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "FuneralService" ALTER COLUMN "address" SET DATA TYPE VARCHAR(300);
+
+-- AlterTable
+ALTER TABLE "HospitalVisiting" ALTER COLUMN "hospitalName" SET DATA TYPE VARCHAR(150),
+ALTER COLUMN "whoWent" SET DATA TYPE VARCHAR(150),
+ALTER COLUMN "problem" SET DATA TYPE VARCHAR(500);
+
+-- AlterTable
+ALTER TABLE "KidsService" ALTER COLUMN "memoryVerse" SET DATA TYPE VARCHAR(200),
+ALTER COLUMN "story" SET DATA TYPE VARCHAR(1000);
+
+-- AlterTable
+ALTER TABLE "MarriageService" ALTER COLUMN "groomFatherName" SET DATA TYPE VARCHAR(100),
+ALTER COLUMN "groomAddress" SET DATA TYPE VARCHAR(300),
+ALTER COLUMN "brideFatherName" SET DATA TYPE VARCHAR(100),
+ALTER COLUMN "brideAddress" SET DATA TYPE VARCHAR(300),
+ALTER COLUMN "brideWitnessAddress" SET DATA TYPE VARCHAR(300),
+ALTER COLUMN "groomWitnessAddress" SET DATA TYPE VARCHAR(300);
+
+-- AlterTable
+ALTER TABLE "MinistersPrayer" ALTER COLUMN "bibleMeditation" SET DATA TYPE VARCHAR(800);
+
+-- AlterTable
+ALTER TABLE "RevivalPrayerMeeting" ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "Service" ALTER COLUMN "biblePortion" SET DATA TYPE VARCHAR(500),
+ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "SpecialMeeting" ALTER COLUMN "messageVerse" SET DATA TYPE VARCHAR(200);
+
+-- AlterTable
+ALTER TABLE "SundayMountService" ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "VillagePrayerCell" ALTER COLUMN "biblePortion" SET DATA TYPE VARCHAR(500),
+ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "VillageService" ALTER COLUMN "biblePortion" SET DATA TYPE VARCHAR(500),
+ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "VisionFastingPrayer" ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);
+
+-- AlterTable
+ALTER TABLE "WatchmanPrayer" ALTER COLUMN "points" SET DATA TYPE VARCHAR(2000);
+
+-- AlterTable
+ALTER TABLE "WomensPrayer" ALTER COLUMN "messageHeading" SET DATA TYPE VARCHAR(250);

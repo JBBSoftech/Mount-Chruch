@@ -1,10 +1,10 @@
-const rateLimit = require('express-rate-limit');
-const { MemoryStore } = require('express-rate-limit');
+const rateLimit = require("express-rate-limit");
+const { MemoryStore } = require("express-rate-limit");
 // rate-limit-redis v3+ exports { RedisStore } (named export), not a default
 // export — `require('rate-limit-redis')` alone gives you an object, not the
 // class, which is what threw "RedisStore is not a constructor".
-const { RedisStore } = require('rate-limit-redis');
-const { getRedisClient } = require('../config/redis');
+const { RedisStore } = require("rate-limit-redis");
+const { getRedisClient } = require("../config/redis");
 
 /**
  * HybridStore
@@ -64,11 +64,12 @@ class HybridStore {
 
   _warnFallback(err) {
     const now = Date.now();
-    if (now - this._lastWarn > 60_000) { // at most once a minute
+    if (now - this._lastWarn > 60_000) {
+      // at most once a minute
       this._lastWarn = now;
       console.warn(
         `[rate-limit] ${this.prefix} using in-memory store (Redis unavailable)` +
-        (err ? `: ${err.message}` : '')
+          (err ? `: ${err.message}` : ""),
       );
     }
   }
@@ -90,20 +91,36 @@ class HybridStore {
   async decrement(key) {
     const redis = this._redis();
     if (redis) {
-      try { return await redis.decrement(key); } catch { /* fall through */ }
+      try {
+        return await redis.decrement(key);
+      } catch {
+        /* fall through */
+      }
     }
     return this.memoryStore.decrement(key);
   }
 
   async resetKey(key) {
     const redis = this._redis();
-    if (redis) { try { await redis.resetKey(key); } catch { /* ignore */ } }
+    if (redis) {
+      try {
+        await redis.resetKey(key);
+      } catch {
+        /* ignore */
+      }
+    }
     return this.memoryStore.resetKey(key);
   }
 
   async resetAll() {
     const redis = this._redis();
-    if (redis?.resetAll) { try { await redis.resetAll(); } catch { /* ignore */ } }
+    if (redis?.resetAll) {
+      try {
+        await redis.resetAll();
+      } catch {
+        /* ignore */
+      }
+    }
     return this.memoryStore.resetAll?.();
   }
 }
@@ -116,30 +133,26 @@ function createStore(prefix) {
 // Production rate limits are never bypassed.
 function skipRateLimit(req) {
   const isPlaywrightTest =
-    process.env.NODE_ENV === 'development' &&
-    process.env.PLAYWRIGHT_TEST_MODE === 'true';
+    process.env.NODE_ENV === "development" &&
+    process.env.PLAYWRIGHT_TEST_MODE === "true";
 
-  const ip = req.ip || '';
+  const ip = req.ip || "";
 
-  const isLoopback = [
-    '127.0.0.1',
-    '::1',
-    '::ffff:127.0.0.1',
-  ].includes(ip);
+  const isLoopback = ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(ip);
 
   return isPlaywrightTest && isLoopback;
 }
 
 // General API rate limit - 100 requests per 15 minutes per IP
 const generalLimiter = rateLimit({
-  store: createStore('rl:general:'),
+  store: createStore("rl:general:"),
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 100,
   skip: (req) =>
-    skipRateLimit(req) ||
-    ['GET', 'HEAD', 'OPTIONS'].includes(req.method),  message: {
-    error: 'Too many requests from this IP, please try again later.',
-    retryAfter: '15 minutes'
+    skipRateLimit(req) || ["GET", "HEAD", "OPTIONS"].includes(req.method),
+  message: {
+    error: "Too many requests from this IP, please try again later.",
+    retryAfter: "15 minutes",
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -147,14 +160,15 @@ const generalLimiter = rateLimit({
 
 // Stricter rate limit for authentication endpoints - 20 requests per 15 minutes
 const authLimiter = rateLimit({
-  store: createStore('rl:auth:'),
+  store: createStore("rl:auth:"),
   windowMs: 15 * 60 * 1000,
   limit: 20,
+  skipSuccessfulRequests: true,
   skip: (req) =>
-    skipRateLimit(req) || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    skipRateLimit(req) || ["GET", "HEAD", "OPTIONS"].includes(req.method),
   message: {
-    error: 'Too many authentication attempts, please try again later.',
-    retryAfter: '15 minutes'
+    error: "Too many authentication attempts, please try again later.",
+    retryAfter: "15 minutes",
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -162,34 +176,33 @@ const authLimiter = rateLimit({
 
 // Rate limit for form submissions - 100 requests per 15 minutes
 const formLimiter = rateLimit({
-  store: createStore('rl:form:'),
+  store: createStore("rl:form:"),
   windowMs: 15 * 60 * 1000,
   max: 100,
   skip: (req) =>
-    skipRateLimit(req) ||
-    ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    skipRateLimit(req) || ["GET", "HEAD", "OPTIONS"].includes(req.method),
   message: {
-    error: 'Too many form submissions, please try again later.',
-    retryAfter: '15 minutes'
+    error: "Too many form submissions, please try again later.",
+    retryAfter: "15 minutes",
   },
   standardHeaders: true,
   legacyHeaders: false,
 });
 
 // Rate limit for read-only API requests - 300 requests per 15 minutes
-const isProd = process.env.NODE_ENV === 'production';
+const isProd = process.env.NODE_ENV === "production";
 
 const readLimiter = rateLimit({
-  store: createStore('rl:read:'),
+  store: createStore("rl:read:"),
   windowMs: 15 * 60 * 1000,
   limit: 1500, // `limit` replaces `max` in express-rate-limit v7+
   skip: (req) =>
-    !isProd ||                       // no read limiting in dev
+    !isProd || // no read limiting in dev
     skipRateLimit(req) ||
-    !['GET', 'HEAD'].includes(req.method),
+    !["GET", "HEAD"].includes(req.method),
   message: {
-    error: 'Too many read requests, please try again later.',
-    retryAfter: '15 minutes',
+    error: "Too many read requests, please try again later.",
+    retryAfter: "15 minutes",
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -197,14 +210,14 @@ const readLimiter = rateLimit({
 
 // Rate limit for file uploads - 10 requests per 15 minutes
 const uploadLimiter = rateLimit({
-  store: createStore('rl:upload:'),
+  store: createStore("rl:upload:"),
   windowMs: 15 * 60 * 1000,
-  limit: 10,
+  limit: 60,
   skip: (req) =>
-    skipRateLimit(req) || ['GET', 'HEAD', 'OPTIONS'].includes(req.method),
+    skipRateLimit(req) || ["GET", "HEAD", "OPTIONS"].includes(req.method),
   message: {
-    error: 'Too many file uploads, please try again later.',
-    retryAfter: '15 minutes'
+    error: "Too many file uploads, please try again later.",
+    retryAfter: "15 minutes",
   },
   standardHeaders: true,
   legacyHeaders: false,
@@ -215,5 +228,5 @@ module.exports = {
   authLimiter,
   formLimiter,
   readLimiter,
-  uploadLimiter
+  uploadLimiter,
 };

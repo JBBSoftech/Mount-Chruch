@@ -4,9 +4,14 @@
    =================================================== */
 
 /* ── Reset & Base ─────────────────────────────────── */
-*,
-*::before,
-*::after {
+.vl-page,
+.vl-page *,
+.vl-page *::before,
+.vl-page *::after,
+.vl-success-screen,
+.vl-success-screen *,
+.vl-success-screen *::before,
+.vl-success-screen *::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;

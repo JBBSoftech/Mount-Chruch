@@ -5,6 +5,8 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
+
 }
 
 model AttendanceRecord {
@@ -18,94 +20,71 @@ model AttendanceRecord {
   updatedById  String?  @db.VarChar(36)
 }
 
+
 model BabyDedication {
-  id                String    @id @db.VarChar(20)
-  date              DateTime
-
-  // Existing fields - retained for compatibility
-  isMember          Boolean   @default(true)
-  memberId          String?   @db.VarChar(36)
-
-  babyName          String    @db.VarChar(100)
-  babyNamePrefix    String?   @db.VarChar(10)
-
-  // Father details
-  fatherName        String    @db.VarChar(100)
-  fatherNamePrefix  String?   @db.VarChar(10)
-  fatherNameIsMember Boolean  @default(true)
-  fatherNameMemberId String?  @db.VarChar(36)
-
-  // Mother details
-  motherName        String    @db.VarChar(100)
-  motherNamePrefix  String?   @db.VarChar(10)
-  motherNameIsMember Boolean  @default(true)
-  motherNameMemberId String?  @db.VarChar(36)
-
-  dob               DateTime
-  address           String?
-  givenBy           String?   @db.VarChar(255)
-  givenByPrefix     String?   @db.VarChar(10)
-  churchPlace       String?   @db.VarChar(255)
-  photo             String?
-  createdAt         DateTime  @default(now())
-  updatedAt         DateTime
-  churchId          String    @db.VarChar(20)
-  phone             String?   @db.VarChar(20)
-  phoneNumber       String?   @db.VarChar(20)
-  updatedById       String?   @db.VarChar(36)
+  id          String   @id @db.VarChar(20)
+  date        DateTime
+  babyName    Json?
+  fatherName  Json?
+  motherName  Json?
+  dob         DateTime
+  address     String?
+  givenBy     Json?
+  churchPlace String?  @db.VarChar(255)
+  photo       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  churchId    String   @db.VarChar(20)
+  phone       String?  @db.VarChar(20)
+  phoneNumber String?  @db.VarChar(20)
+  updatedById String?  @db.VarChar(36)
 }
 
 model BaptismService {
-  id               String    @id @db.VarChar(20)
-  date             DateTime
-  isMember         Boolean   @default(true)
-  memberId         String?   @db.VarChar(20)
-  name             String    @db.VarChar(100)
-  namePrefix       String?   @db.VarChar(10)
-  fatherName       String?   @db.VarChar(100)
-  fatherNamePrefix String?   @db.VarChar(10)
-  dob              DateTime?
-  address          String?
-  givenBy          String?   @db.VarChar(100)
-  givenByPrefix    String?   @db.VarChar(10)
-  churchPlace      String?   @db.VarChar(255)
-  photo            String?
-  witness          String?   @db.VarChar(100)
-  witnessPrefix    String?   @db.VarChar(10)
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime
-  churchId         String    @db.VarChar(20)
-  phone            String?   @db.VarChar(20)
-  updatedById      String?   @db.VarChar(36)
+  id          String    @id @db.VarChar(20)
+  date        DateTime
+  name        Json?
+  fatherName  Json?
+  dob         DateTime?
+  address     String?
+  givenBy     Json?
+  churchPlace String?   @db.VarChar(255)
+  photo       String?
+  witness     Json?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime
+  churchId    String    @db.VarChar(20)
+  phone       String?   @db.VarChar(20)
+  updatedById String?   @db.VarChar(36)
 }
 
 model BibleStudy {
   id            String   @id @db.VarChar(20)
   date          DateTime
-  song          String?  @db.Text
-  worship       String?  @db.Text
-  prayer        String?  @db.Text
-  message       String?  @db.VarChar(150)
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  message       Json?
   totalMale     Int?     @default(0)
   totalFemale   Int?     @default(0)
   totalChildren Int?     @default(0)
   total         Int?     @default(0)
+  leadBy        Json?
   createdAt     DateTime @default(now())
   updatedAt     DateTime
   churchId      String   @db.VarChar(20)
-  isMember      Boolean? @default(true)
-  leadBy        String?  @db.VarChar(1000)
-  leadByPrefix  String?  @db.VarChar(10)
   updatedById   String?  @db.VarChar(36)
 }
+
 
 model BlessingPrayer {
   id            String   @id @db.VarChar(20)
   date          DateTime
-  song          String?  @db.Text
-  worship       String?  @db.Text
-  prayer        String?  @db.Text
-  message       String?  @db.VarChar(100)
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  message       Json?
+  leadBy        Json?
   totalMale     Int?     @default(0)
   totalFemale   Int?     @default(0)
   totalChildren Int?     @default(0)
@@ -114,50 +93,48 @@ model BlessingPrayer {
   updatedAt     DateTime
   churchId      String   @db.VarChar(20)
   isMember      Boolean? @default(true)
-  leadBy        String?  @db.VarChar(1000)
-  leadByPrefix  String?  @db.VarChar(10)
   updatedById   String?  @db.VarChar(36)
 }
 
+
 model BreakingPrayer {
-  id           String   @id
-  date         DateTime
-  song         String?  @db.Text
-  worship      String?  @db.Text
-  prayer       String?  @db.Text
-  totalMale    Int?     @default(0)
-  totalFemale  Int?     @default(0)
-  totalChildren Int?   @default(0)
-  total        Int?     @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime
-  churchId     String   @db.VarChar(20)
-  isMember     Boolean? @default(true)
-  leadBy       String?  @db.VarChar(100)
-  leadByPrefix String?  @db.VarChar(10)
-  updatedById  String?  @db.VarChar(36)
+  id            String   @id
+  date          DateTime
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  leadBy        Json?
+  totalMale     Int?     @default(0)
+  totalFemale   Int?     @default(0)
+  totalChildren Int?     @default(0)
+  total         Int?     @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime
+  churchId      String   @db.VarChar(20)
+  updatedById   String?  @db.VarChar(36)
 }
 
+
 model CareCell {
-  id                 String   @id
-  date               DateTime
-  area               String?  @db.VarChar(50)
-  believerName       String?  @db.VarChar(50)
-  believerNamePrefix String?  @db.VarChar(10)
-  song               String?  @db.Text
-  worship            String?  @db.Text
-  prayer             String?  @db.Text
-  message            String?  @db.VarChar(100)
-  nonBelievers       Int?     @default(0)
-  totalMale          Int?     @default(0)
-  totalFemale        Int?     @default(0)
-  totalChildren      Int?     @default(0)
-  total              Int?     @default(0)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime
-  churchId           String   @db.VarChar(20)
-  updatedById        String?  @db.VarChar(36)
+  id            String   @id
+  date          DateTime
+  area          String?  @db.VarChar(100)
+  believerName  Json?
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  messageHeading String? @db.VarChar(250)
+  message        Json?
+  totalMale     Int?     @default(0)
+  totalFemale   Int?     @default(0)
+  totalChildren Int?     @default(0)
+  total         Int?     @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime
+  churchId      String   @db.VarChar(20)
+  updatedById   String?  @db.VarChar(36)
 }
+
 
 model ChurchConfig {
   id        String   @id @db.VarChar(36)
@@ -169,13 +146,15 @@ model ChurchConfig {
   date      DateTime @default(now())
 }
 
+
 model CryForRevival {
   id              String   @id @db.VarChar(20)
   date            DateTime
-  song            String?  @db.Text
-  worship         String?  @db.Text
-  prayer          String?  @db.Text
-  bibleMeditation String?  @db.VarChar(100)
+  song            Json?
+  worship         Json?
+  prayer          Json?
+  leadBy          Json?
+  bibleMeditation String?  @db.VarChar(800)
   totalMale       Int?     @default(0)
   totalFemale     Int?     @default(0)
   totalChildren   Int?     @default(0)
@@ -183,9 +162,6 @@ model CryForRevival {
   createdAt       DateTime @default(now())
   updatedAt       DateTime
   churchId        String
-  isMember        Boolean? @default(true)
-  leadBy          String?  @db.VarChar(100)
-  leadByPrefix    String?  @db.VarChar(10)
   updatedById     String?  @db.VarChar(36)
   churches        churches @relation(fields: [churchId], references: [id], onDelete: Cascade)
 }
@@ -193,10 +169,11 @@ model CryForRevival {
 model DiscipleshipPrayer {
   id              String   @id @db.VarChar(20)
   date            DateTime
-  song            String?  @db.Text
-  worship         String?  @db.Text
-  prayer          String?  @db.Text
-  bibleMeditation String?  @db.VarChar(100)
+  song            Json?
+  worship         Json?
+  prayer          Json?
+  leadBy          Json?
+  bibleMeditation String?  @db.VarChar(800)
   totalMale       Int?     @default(0)
   totalFemale     Int?     @default(0)
   totalChildren   Int?     @default(0)
@@ -204,19 +181,16 @@ model DiscipleshipPrayer {
   createdAt       DateTime @default(now())
   updatedAt       DateTime
   churchId        String   @db.VarChar(20)
-  isMember        Boolean? @default(true)
-  leadBy          String?  @db.VarChar(100)
-  leadByPrefix    String?  @db.VarChar(10)
   updatedById     String?  @db.VarChar(36)
 }
 
 model EventPreparation {
   id             String      @id @db.VarChar(20)
   date           DateTime
-  event          String      @db.VarChar(100)
-  assignee       String?     @db.VarChar(100)
+  event          String      @db.VarChar(150)
+  assignee       String?     @db.VarChar(1000)
   assigneePrefix String?     @db.VarChar(10)
-  action         String?     @db.VarChar(100)
+  action         String?     @db.VarChar(800)
   status         EventStatus @default(PENDING)
   totalMale      Int?        @default(0)
   totalFemale    Int?        @default(0)
@@ -228,13 +202,14 @@ model EventPreparation {
   updatedById    String?     @db.VarChar(36)
 }
 
+
 model Family {
   id             String   @id @db.VarChar(36)
   familyIdNo     String   @unique @db.VarChar(20)
-  headName       String   @db.VarChar(50)
+headName       String   @db.VarChar(50)
   headNamePrefix String?  @db.VarChar(10)
-  gender         Gender   @default(MALE)
-  familyPhoto    String?   
+    gender         Gender   @default(MALE)
+  familyPhoto    String?
   offeringsTotal Decimal  @default(0) @db.Decimal(12, 2)
   Member         Member[]
   createdAt      DateTime @default(now())
@@ -243,99 +218,74 @@ model Family {
   updatedById    String?  @db.VarChar(36)
 }
 
+
+
 model FastingPrayer {
   id             String   @id
   date           DateTime
-  song           String?
-  worship        String?
-  prayer         String?
-  message        String?
-  messageHeading String?
+  song           Json?
+  worship        Json?
+  prayer         Json?
+  message        Json?
+  messageHeading String?  @db.VarChar(250)
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
   total          Int?     @default(0)
   nonMemberCount Int?     @default(0)
+  leadBy         Json?
   createdAt      DateTime @default(now())
   updatedAt      DateTime
   churchId       String
-  isMember       Boolean? @default(true)
-  leadBy         String?  @db.VarChar(100)
-  leadByPrefix   String?  @db.VarChar(10)
   updatedById    String?  @db.VarChar(36)
   churches       churches @relation(fields: [churchId], references: [id], onDelete: Cascade)
 }
 
+
 model FastingPrayer40Days {
-  id                 String   @id @db.VarChar(20)
-  date               DateTime
-  song               String?  @db.Text
-  worship            String?  @db.Text
-  prayer             String?  @db.Text
-  message            String?  @db.VarChar(100)
-  messageHeading     String?  @db.VarChar(100)
-  totalMale          Int?     @default(0)
-  totalFemale        Int?     @default(0)
-  totalChildren      Int?     @default(0)
-  total              Int?     @default(0)
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime
-  churchId           String   @db.VarChar(20)
-  PrayerLeadby       String?  @db.VarChar(1000)
-  PrayerLeadbyPrefix String?  @db.VarChar(10)
-  isMember           Boolean? @default(true)
-  leadBy             String?  @db.VarChar(1000)
-  leadByPrefix       String?  @db.VarChar(10)
-  updatedById        String?  @db.VarChar(36)
+  id             String   @id @db.VarChar(20)
+  date           DateTime
+  song           Json?
+  worship        Json?
+  prayer         Json?
+  message        Json?
+  messageHeading String?  @db.VarChar(250)
+  leadBy               Json?
+  totalMale      Int?     @default(0)
+  totalFemale    Int?     @default(0)
+  totalChildren  Int?     @default(0)
+  total          Int?     @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime
+  churchId       String   @db.VarChar(20)
+  updatedById    String?  @db.VarChar(36)
 }
 
 model FuneralService {
-  id          String    @id @db.VarChar(20)
-  date        DateTime
-  isMember    Boolean   @default(true)
-  memberId    String?   @db.VarChar(36)
-  name        String    @db.VarChar(30)
-  namePrefix  String?   @db.VarChar(10)
-  address     String?   @db.VarChar(200)
-  dateOfDeath DateTime?
-  aadharNumber String?   @db.VarChar(12)
-  photo       String?
-  song        String?   @db.Text
-  worship     String?   @db.Text
-  message     String?   @db.VarChar(100)
-  churchPlace String?   @db.VarChar(100)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime
-  churchId    String    @db.VarChar(20)
-  updatedById String?   @db.VarChar(36)
+  id            String    @id @db.VarChar(20)
+  date          DateTime
+  name          Json?
+  address       String?   @db.VarChar(300)
+  dateOfDeath   DateTime?
+  aadharNumber  String?   @db.VarChar(12)
+  photo         String?
+  song          Json?
+  worship       Json?
+  message       Json?
+  churchPlace   String?   @db.VarChar(100)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime
+  churchId      String    @db.VarChar(20)
+  updatedById   String?   @db.VarChar(36)
 }
 
 model GospelMinistry {
-  id           String   @id @db.VarChar(20)
-  date         DateTime
-  whichArea    String?  @db.VarChar(100)
-  trackGiven   String?  @db.VarChar(100)
-  notes        String?  @db.VarChar(500)
-  totalMale    Int?     @default(0)
-  totalFemale  Int?     @default(0)
-  totalChildren Int?   @default(0)
-  total        Int?     @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime
-  churchId     String   @db.VarChar(20)
-  isMember     Boolean? @default(true)
-  leadBy       String?  @db.VarChar(100)
-  leadByPrefix String?  @db.VarChar(10)
-  updatedById  String?  @db.VarChar(36)
-}
-
-model HealingPrayer {
   id            String   @id @db.VarChar(20)
   date          DateTime
-  song          String?  @db.Text
-  worship       String?  @db.Text
-  prayer        String?  @db.Text
-  message       String?  @db.VarChar(150)
+  whichArea     String?  @db.VarChar(100)
+  trackGiven    String?  @db.VarChar(100)
+  notes         String?  @db.VarChar(500)
+  leadBy        Json?
   totalMale     Int?     @default(0)
   totalFemale   Int?     @default(0)
   totalChildren Int?     @default(0)
@@ -343,9 +293,24 @@ model HealingPrayer {
   createdAt     DateTime @default(now())
   updatedAt     DateTime
   churchId      String   @db.VarChar(20)
-  isMember      Boolean? @default(true)
-  leadBy        String?  @db.VarChar(1000)
-  leadByPrefix  String?  @db.VarChar(10)
+  updatedById   String?  @db.VarChar(36)
+}
+
+model HealingPrayer {
+  id            String   @id @db.VarChar(20)
+  date          DateTime
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  message       Json?
+  leadBy        Json?
+  totalMale     Int?     @default(0)
+  totalFemale   Int?     @default(0)
+  totalChildren Int?     @default(0)
+  total         Int?     @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime
+  churchId      String   @db.VarChar(20)
   updatedById   String?  @db.VarChar(36)
 }
 
@@ -355,11 +320,10 @@ model HospitalVisiting {
   time               DateTime? @db.Time(6)
   patientName        String?   @db.VarChar(100)
   patientNamePrefix  String?   @db.VarChar(10)
-  hospitalName       String?   @db.VarChar(100)
-  hospitalNamePrefix String?   @db.VarChar(10)
-  whoWent            String?   @db.VarChar(100)
+  hospitalName       String?   @db.VarChar(150)
+  whoWent            String?   @db.VarChar(150)
   whoWentPrefix      String?   @db.VarChar(10)
-  problem            String?   @db.VarChar(150)
+  problem            String?   @db.VarChar(500)
   createdAt          DateTime  @default(now())
   churchId           String    @db.VarChar(20)
   updatedById        String?   @db.VarChar(36)
@@ -372,7 +336,7 @@ model HouseVisiting {
   name          String?   @db.VarChar(100)
   namePrefix    String?   @db.VarChar(10)
   area          String?   @db.VarChar(100)
-  whoWent       String?   @db.VarChar(100)
+  whoWent       String?   @db.VarChar(150)
   whoWentPrefix String?   @db.VarChar(10)
   createdAt     DateTime  @default(now())
   churchId      String    @db.VarChar(20)
@@ -382,10 +346,10 @@ model HouseVisiting {
 model KidsService {
   id          String   @id @db.VarChar(20)
   date        DateTime
-  prayer      String?  @db.VarChar(100)
-  song        String?  @db.Text
-  memoryVerse String?  @db.VarChar(100)
-  story       String?  @db.VarChar(100)
+  prayer      Json?
+  song        Json?
+  memoryVerse String?  @db.VarChar(200)
+  story       String?  @db.VarChar(1000)
   total       Int?     @default(0)
   snacks      String?  @db.VarChar(100)
   sponsorBy   String?  @db.VarChar(100)
@@ -403,7 +367,6 @@ model Location {
   pincode   String   @db.VarChar(10)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
   @@unique([city, pincode])
   @@index([city])
   @@index([pincode])
@@ -448,56 +411,50 @@ model MainMinisterAttendance {
 }
 
 model MarriageService {
-  id                    String    @id @db.VarChar(20)
-  date                  DateTime
-  groomIsMember         Boolean   @default(true)
-  groomMemberId         String?   @db.VarChar(36)
-  groomName             String    @db.VarChar(50)
-  groomNamePrefix       String?   @db.VarChar(10)
-  groomFatherName       String?   @db.VarChar(50)
+  id                  String    @id @db.VarChar(20)
+  date                DateTime
+  groomName           Json?
+  groomFatherName       String?   @db.VarChar(100)
   groomFatherNamePrefix String?   @db.VarChar(10)
-  groomAddress          String?   @db.VarChar(200)
-  groomDob              DateTime?
-  groomEducation        String?   @db.VarChar(100)
-  groomPhone            String?   @db.VarChar(20)
-  groomWork             String?   @db.VarChar(100)
   groomWitnessName      String?   @db.VarChar(100)
   groomWitnessNamePrefix String?  @db.VarChar(10)
-  groomWitnessAddress   String?   @db.VarChar(200)
-  brideIsMember         Boolean   @default(true)
-  brideMemberId         String?   @db.VarChar(36)
-  brideName             String    @db.VarChar(50)
-  brideNamePrefix       String?   @db.VarChar(10)
-  brideFatherName       String?   @db.VarChar(50)
+  groomAddress        String?   @db.VarChar(300)
+  groomDob            DateTime?
+  groomEducation      String?   @db.VarChar(100)
+  groomPhone          String?   @db.VarChar(20)
+  groomWork           String?   @db.VarChar(100)
+  brideName           Json?
+  brideFatherName       String?   @db.VarChar(100)
   brideFatherNamePrefix String?   @db.VarChar(10)
-  brideAddress          String?   @db.VarChar(200)
-  brideDob              DateTime?
-  brideEducation        String?   @db.VarChar(100)
-  bridePhone            String?   @db.VarChar(20)
-  brideWork             String?   @db.VarChar(100)
+  brideAddress        String?   @db.VarChar(300)
+
+  brideDob            DateTime?
+  brideEducation      String?   @db.VarChar(100)
+  bridePhone          String?   @db.VarChar(20)
+  brideWork           String?   @db.VarChar(100)
   brideWitnessName      String?   @db.VarChar(100)
   brideWitnessNamePrefix String?  @db.VarChar(10)
-  brideWitnessAddress   String?   @db.VarChar(200)
-  whoConducuted         String?   @db.VarChar(50)
-  whoConducutedPrefix   String?   @db.VarChar(10)
-  marriagePlace         String?   @db.VarChar(200)
-  groomPhoto            String?
-  bridePhoto            String?
-  groomAadhar           String?  
-  brideAadhar           String?   
-  groomTcXerox          String?
-  brideTcXerox          String?
-  groomBaptismCert      String?
-  brideBaptismCert      String?
-  groomRationCard       String?
-  brideRationCard       String?
-  groomWitnessAadhar    String?   
-  brideWitnessAadhar    String?   
-  attachedFiles         String[]
-  createdAt             DateTime  @default(now())
-  updatedAt             DateTime
-  churchId              String    @db.VarChar(20)
-  updatedById           String?   @db.VarChar(36)
+  brideWitnessAddress   String?   @db.VarChar(300)
+    groomWitnessAddress   String?   @db.VarChar(300)
+  whoConducuted       Json?
+  marriagePlace       String?   @db.VarChar(200)
+  groomPhoto          String?
+  bridePhoto          String?
+  groomAadhar         String?
+  brideAadhar         String?
+  groomTcXerox        String?
+  brideTcXerox        String?
+  groomBaptismCert    String?
+  brideBaptismCert    String?
+  groomRationCard     String?
+  brideRationCard     String?
+  groomWitnessAadhar  String?
+  brideWitnessAadhar  String?
+  attachedFiles       String[]
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime
+  churchId            String    @db.VarChar(20)
+  updatedById         String?   @db.VarChar(36)
 }
 
 model Member {
@@ -508,7 +465,7 @@ model Member {
   firstName          String          @db.VarChar(50)
   firstNamePrefix    String?         @db.VarChar(10)
   lastName           String          @db.VarChar(50)
-  lastNamePrefix     String?         @db.VarChar(10)
+  fatherName         String?         @db.VarChar(100)
   relationship       String          @db.VarChar(30)
   gender             Gender
   status             MemberStatus
@@ -560,10 +517,11 @@ model Member {
 model MinistersPrayer {
   id              String   @id @db.VarChar(20)
   date            DateTime
-  song            String?  @db.Text
-  worship         String?  @db.Text
-  prayer          String?  @db.Text
-  bibleMeditation String?  @db.VarChar(100)
+  song            Json?
+  worship         Json?
+  prayer          Json?
+  leadBy          Json?
+  bibleMeditation String?  @db.VarChar(800)
   nonMemberCount  Int?     @default(0)
   totalMale       Int?     @default(0)
   totalFemale     Int?     @default(0)
@@ -573,9 +531,6 @@ model MinistersPrayer {
   createdAt       DateTime @default(now())
   updatedAt       DateTime
   churchId        String   @db.VarChar(20)
-  isMember        Boolean? @default(true)
-  leadBy          String?  @db.VarChar(100)
-  leadByPrefix    String?  @db.VarChar(10)
   updatedById     String?  @db.VarChar(36)
 }
 
@@ -649,12 +604,13 @@ model Missionary {
 model MorningDevotion {
   id            String   @id @db.VarChar(20)
   date          DateTime
-  song          String?  @db.Text
-  worship       String?  @db.Text
-  prayer        String?  @db.Text
-  bibleReading  String?  @db.Text
-  biblePortion  String?  @db.VarChar(100)
-  meditation    String?  @db.VarChar(100)
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  bibleReading  Json?
+  leadBy        Json?
+  biblePortion  String?  @db.VarChar(500)
+  meditation    String?  @db.VarChar(800)
   totalMale     Int?     @default(0)
   totalFemale   Int?     @default(0)
   totalChildren Int?     @default(0)
@@ -662,9 +618,6 @@ model MorningDevotion {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
   churchId      String   @db.VarChar(20)
-  isMember      Boolean? @default(true)
-  leadBy        String?  @db.VarChar(1000)
-  leadByPrefix  String?  @db.VarChar(10)
   updatedById   String?  @db.VarChar(36)
 }
 
@@ -672,7 +625,7 @@ model Offering {
   id               String   @id @db.VarChar(20)
   date             DateTime
   month            String?  @db.VarChar(7)
-  isMember         Boolean  @default(true)
+  isMember         Boolean
   memberId         String?  @db.VarChar(36)
   memberName       String?  @db.VarChar(100)
   memberNamePrefix String?  @db.VarChar(10)
@@ -731,11 +684,10 @@ model PreparationPrayer {
   id             String   @id
   date           DateTime
   isMember       Boolean? @default(true)
-  leadBy         String?  @db.VarChar(100)
-  leadByPrefix   String?  @db.VarChar(10)
-  song           String?  @db.Text
-  worship        String?  @db.Text
-  prayer         String?  @db.Text
+  leadBy         Json?
+  song           Json?
+  worship        Json?
+  prayer         Json?
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
@@ -750,13 +702,13 @@ model PreparationPrayer {
 model PromiseService {
   id            String   @id
   date          DateTime
-  song          String?
-  worship       String?
-  prayer        String?
-  message       String?
+  song          Json?
+  worship       Json?
+  prayer        Json?
+  message       Json?
   promiseWord   String?
   offering      String?
-  offeringSongs String?
+  offeringSongs Json?
   totalMale     Int?     @default(0)
   totalFemale   Int?     @default(0)
   totalChildren Int?     @default(0)
@@ -771,13 +723,12 @@ model RevivalPrayerMeeting {
   id               String   @id
   date             DateTime
   isMember         Boolean? @default(true)
-  prayerLead       String?  @db.VarChar(100)
-  prayerLeadPrefix String?  @db.VarChar(10)
-  song             String?  @db.Text
-  worship          String?  @db.Text
-  prayer           String?  @db.Text
-  message          String?  @db.VarChar(100)
-  messageHeading   String?  @db.VarChar(100)
+  leadBy           Json?
+  song             Json?
+  worship          Json?
+  prayer           Json?
+  message          Json?
+  messageHeading   String?  @db.VarChar(250)
   totalMale        Int?     @default(0)
   totalFemale      Int?     @default(0)
   totalChildren    Int?     @default(0)
@@ -791,10 +742,9 @@ model RevivalPrayerMeeting {
 model RoundsPrayer {
   id             String   @id
   date           DateTime
-  isMember       Boolean? @default(true)
-  leadBy         String?
+  leadBy         Json?
   whichArea      String?
-  prayer         String?
+  prayer         Json?
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
@@ -810,12 +760,12 @@ model Service {
   id              String   @id @db.VarChar(20)
   date            DateTime
   village         String?  @db.VarChar(100)
-  songAndWorship  String?  @db.Text
-  prayer          String?  @db.Text
-  bibleReading    String?  @db.Text
-  biblePortion    String?  @db.VarChar(255)
-  messageHeading  String?  @db.VarChar(255)
-  message         String?  @db.VarChar(1000)
+  songAndWorship  Json?
+  prayer          Json?
+  bibleReading    Json?
+  biblePortion    String?  @db.VarChar(500)
+  messageHeading  String?  @db.VarChar(250)
+  message         Json?
   offering        String?  @db.VarChar(100)
   totalMale       Int?     @default(0)
   totalFemale     Int?     @default(0)
@@ -830,15 +780,14 @@ model Service {
 model SpecialMeeting {
   id             String   @id
   date           DateTime
-  meetingName String? @db.VarChar(100)
-  song           String?  @db.Text
-  worship        String?  @db.Text
-  prayer         String?  @db.Text
-  offeringSong   String?  @db.VarChar(100)
-  message        String?  @db.VarChar(100)
-  messageVerse   String?  @db.VarChar(100)
-  leadBy         String?  @db.VarChar(100)
-  leadByPrefix   String?  @db.VarChar(10)
+  meetingName    String?  @db.VarChar(100)
+  song           Json?
+  worship        Json?
+  prayer         Json?
+  offeringSong   Json?
+  message        Json?
+  messageVerse   String?  @db.VarChar(200)
+  leadBy         Json?
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
@@ -854,18 +803,17 @@ model SundayMountService {
   date             DateTime
   serviceNumber    String   @db.VarChar(50)
   sponsorBy        String?  @db.VarChar(100)
-  song             String?  @db.Text
-  worship          String?  @db.Text
-  prayer           String?  @db.Text
-  bibleReading     String?  @db.Text
-  biblePortion     String?  @db.VarChar(100)
-  offeringSong     String?  @db.VarChar(100)
-  communionService Boolean  @default(false)
-  message          String?  @db.VarChar(100)
-  messageHeading   String?  @db.VarChar(100)
+  song             Json?
+  worship          Json?
+  prayer           Json?
+  bibleReading     Json?
+  biblePortion     String?  @db.VarChar(500)
+  offeringSong     Json?
+  communionService String?  @db.VarChar(100)
+  message          Json?
+  messageHeading   String?  @db.VarChar(250)
   closingPrayer    String?  @db.VarChar(100)
-  leadBy           String?  @db.VarChar(100)
-  leadByPrefix     String?  @db.VarChar(10)
+  leadBy           Json?
   totalMale        Int?     @default(0)
   totalFemale      Int?     @default(0)
   totalChildren    Int?     @default(0)
@@ -897,11 +845,11 @@ model VillagePrayerCell {
   id               String   @id
   date             DateTime
   village          String
-  songAndWorship   String?
-  prayer           String?
-  biblePortion     String?
-  message          String?
-  messageHeading   String?
+  songAndWorship   Json?
+  prayer           Json?
+  biblePortion     String?  @db.VarChar(500)
+  message          Json?
+  messageHeading   String? @db.VarChar(250)
   totalMale        Int?     @default(0)
   totalFemale      Int?     @default(0)
   totalChildren    Int?     @default(0)
@@ -920,13 +868,13 @@ model VillageService {
   id               String   @id
   date             DateTime
   village          String
-  songAndWorship   String?
-  prayer           String?
-  bibleReading     String?
-  biblePortion     String?
+  songAndWorship   Json?
+  prayer           Json?
+  bibleReading     Json?
+  biblePortion     String? @db.VarChar(500)
   offering         String?
-  message          String?
-  messageHeading   String?
+  message          Json?
+  messageHeading   String? @db.VarChar(250)
   totalMale        Int?     @default(0)
   totalFemale      Int?     @default(0)
   totalChildren    Int?     @default(0)
@@ -945,7 +893,7 @@ model VillageSundaySchool {
   id               String   @id
   date             DateTime
   village          String
-  PrayerLeadby     String?  @db.VarChar(1000)
+  PrayerLeadby     Json?
   totalMale        Int?     @default(0)
   totalFemale      Int?     @default(0)
   totalChildren    Int?     @default(0)
@@ -955,22 +903,21 @@ model VillageSundaySchool {
   ministerChildren Int?     @default(0)
   ministerTotal    Int?     @default(0)
   snacks           String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime
-  churchId     String
-  updatedById  String?  @db.VarChar(36)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime
+  churchId         String
+  updatedById      String?  @db.VarChar(36)
 }
 
 model VisionFastingPrayer {
   id             String   @id
   date           DateTime
-  song           String?  @db.Text
-  worship        String?  @db.Text
-  prayer         String?  @db.Text
-  message        String?  @db.VarChar(100)
-  messageHeading String?  @db.VarChar(100)
-  leadBy         String?  @db.VarChar(100)
-  leadByPrefix   String?  @db.VarChar(10)
+  song           Json?
+  worship        Json?
+  prayer         Json?
+  message        Json?
+  messageHeading String?  @db.VarChar(250)
+  leadBy         Json?
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
@@ -1022,12 +969,11 @@ model NewBeliever {
 model WatchmanPrayer {
   id             String   @id
   date           DateTime
-  isMember       Boolean? @default(true)
-  leadBy         String?
-  song           String?
-  worship        String?
-  prayer         String?
-  points         String?  @db.VarChar(200)
+  leadBy         Json?
+  song           Json?
+  worship        Json?
+  prayer         Json?
+  points         String?  @db.VarChar(2000)
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
@@ -1042,14 +988,13 @@ model WatchmanPrayer {
 model WomensPrayer {
   id             String   @id
   date           DateTime
-  isMember       Boolean? @default(true)
-  leadBy         String?
-  song           String?
-  worship        String?
-  bibleReading   String?
-  prayer         String?
-  message        String?
-  messageHeading String?
+  leadBy         Json?
+  song           Json?
+  worship        Json?
+  bibleReading   Json?
+  prayer         Json?
+  message        Json?
+  messageHeading String? @db.VarChar(250)
   totalMale      Int?     @default(0)
   totalFemale    Int?     @default(0)
   totalChildren  Int?     @default(0)
@@ -1122,8 +1067,8 @@ model ACMaintained {
 model YouthBoysMeeting {
   id          String   @id
   date        DateTime
-  prayer      String?
-  song        String?
+  prayer      Json?
+  song        Json?
   sharing     String?
   total       Int?
   createdAt   DateTime @default(now())
@@ -1135,8 +1080,8 @@ model YouthBoysMeeting {
 model YouthGirlsMeeting {
   id          String   @id
   date        DateTime
-  prayer      String?
-  song        String?
+  prayer      Json?
+  song        Json?
   sharing     String?
   total       Int?
   createdAt   DateTime @default(now())

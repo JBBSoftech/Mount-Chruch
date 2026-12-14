@@ -1,25 +1,30 @@
-﻿'use client';
+﻿"use client";
 
-import { useCallback, useEffect, useMemo, useState, Suspense } from 'react';
-import { useSearchParams, useRouter, usePathname } from 'next/navigation';
-import ServicePage from './ServicePage';
-import dataStyles from '../../styles/dataTable.module.css';
-import adminStyles from '../../styles/adminTable.module.css';
-import Cookies from 'js-cookie';
-import 'bootstrap-icons/font/bootstrap-icons.css';
+import { useCallback, useEffect, useMemo, useState, Suspense } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import ServicePage from "./ServicePage";
+import dataStyles from "../../styles/dataTable.module.css";
+import adminStyles from "../../styles/adminTable.module.css";
+import Cookies from "js-cookie";
+import "bootstrap-icons/font/bootstrap-icons.css";
 
-function TabbedServiceHubInner({ pageTitle, pageSubtitle, tabs, defaultTabId }) {
+function TabbedServiceHubInner({
+  pageTitle,
+  pageSubtitle,
+  tabs,
+  defaultTabId,
+}) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
   const [user, setUser] = useState(null);
 
   // Conditional styles based on user role
-  const styles = user?.role === 'ADMIN' ? adminStyles : dataStyles;
+  const styles = user?.role === "ADMIN" ? adminStyles : dataStyles;
 
   useEffect(() => {
     try {
-      const raw = Cookies.get('user');
+      const raw = Cookies.get("user");
       setUser(raw ? JSON.parse(raw) : {});
     } catch {
       setUser({});
@@ -27,30 +32,24 @@ function TabbedServiceHubInner({ pageTitle, pageSubtitle, tabs, defaultTabId }) 
   }, []);
 
   const tabIds = useMemo(() => tabs.map((t) => t.id), [tabs]);
-  const initialTab = defaultTabId && tabIds.includes(defaultTabId) ? defaultTabId : tabs[0]?.id;
+  const initialTab =
+    defaultTabId && tabIds.includes(defaultTabId) ? defaultTabId : tabs[0]?.id;
 
-  const [activeTabId, setActiveTabId] = useState(initialTab);
-
-  useEffect(() => {
-    const q = searchParams.get('tab');
-    if (q && tabIds.includes(q) && q !== activeTabId) {
-      setActiveTabId(q);
-    }
-  }, [searchParams, tabIds, activeTabId]);
+  const qTab = searchParams.get("tab");
+  const activeTabId = qTab && tabIds.includes(qTab) ? qTab : initialTab;
 
   const activeTab = useMemo(
     () => tabs.find((t) => t.id === activeTabId) || tabs[0],
-    [tabs, activeTabId]
+    [tabs, activeTabId],
   );
 
   const selectTab = useCallback(
     (id) => {
-      setActiveTabId(id);
       const params = new URLSearchParams(searchParams.toString());
-      params.set('tab', id);
+      params.set("tab", id);
       router.replace(`${pathname}?${params.toString()}`, { scroll: false });
     },
-    [pathname, router, searchParams]
+    [pathname, router, searchParams],
   );
 
   if (!activeTab) return null;
@@ -71,7 +70,7 @@ function TabbedServiceHubInner({ pageTitle, pageSubtitle, tabs, defaultTabId }) 
             type="button"
             role="tab"
             aria-selected={activeTabId === tab.id}
-            className={`${styles.tab} ${activeTabId === tab.id ? styles.tabActive : ''}`}
+            className={`${styles.tab} ${activeTabId === tab.id ? styles.tabActive : ""}`}
             onClick={() => selectTab(tab.id)}
           >
             {tab.label}
@@ -96,7 +95,9 @@ function TabbedServiceHubInner({ pageTitle, pageSubtitle, tabs, defaultTabId }) 
 
 export default function TabbedServiceHub(props) {
   return (
-    <Suspense fallback={<div style={{ padding: 24, color: '#64748b' }}>Loading…</div>}>
+    <Suspense
+      fallback={<div style={{ padding: 24, color: "#64748b" }}>Loading…</div>}
+    >
       <TabbedServiceHubInner {...props} />
     </Suspense>
   );

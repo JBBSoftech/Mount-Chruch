@@ -371,3 +371,143 @@
 @media (min-width: 1920px) {
   .wrapper { padding: 40px 80px; }
 }
+.btnCopyLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: none !important;
+  color: #2d3e50;
+  border: none !important;
+  border-radius: 0;
+  box-shadow: none !important;
+  outline: none;
+  appearance: none;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: inherit;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.btnCopyLink:hover {
+  background: none !important;
+  color: #33598D;
+}
+
+.btnCopyLink:focus,
+.btnCopyLink:active {
+  background: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  outline: none;
+}
+
+.btnCopyLink i {
+  font-size: 14px;
+}
+@media (min-width: 769px) and (max-width: 1080px) {
+
+  .wrapper {
+    padding: 20px 14px;
+  }
+
+  .header {
+    height: auto;
+    min-height: 100px;
+    padding: 16px 20px;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .title {
+    font-size: clamp(22px, 3vw, 30px);
+    margin: 0;
+  }
+
+  .subtitle {
+    margin: 4px 0 0;
+  }
+
+  .buttonGroup {
+    margin: 0;
+    gap: 8px;
+  }
+
+  .btnExcelFamilies {
+    margin: 0;
+  }
+
+  .btnPrimary,
+  .btnSecondary,
+  .btnExcel,
+  .btnExcelFamilies {
+    padding: 8px 12px;
+    font-size: 13px;
+    height: 36px;
+  }
+
+  .table thead th,
+  .table tbody td {
+    padding: 11px 10px;
+    font-size: 13px;
+  }
+}
+
+@media (max-width: 768px) {
+  .header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 20px;
+  }
+
+  .buttonGroup {
+    width: 100%;
+    margin: 0;
+  }
+
+  .btnExcelFamilies {
+    margin: 0;
+  }
+
+  .tableWrap {
+    overflow-x: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .wrapper {
+    padding: 12px 8px;
+  }
+
+  .header {
+    padding: 16px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .buttonGroup {
+    gap: 8px;
+  }
+
+  .btnExcelFamilies,
+  .btnPrimary,
+  .btnSecondary {
+    font-size: 12px;
+    padding: 8px 12px;
+  }
+
+  .table {
+    min-width: 560px;
+  }
+
+  .table thead th,
+  .table tbody td {
+    padding: 10px;
+    font-size: 12px;
+  }
+}

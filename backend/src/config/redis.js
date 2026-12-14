@@ -1,38 +1,34 @@
-const { createClient } = require('redis');
+const { createClient } = require("redis");
 
 let redisClient;
 
 async function connectRedis() {
   if (!redisClient) {
     redisClient = createClient({
-      url: process.env.REDIS_URL || 'redis://localhost:6379',
+      url: process.env.REDIS_URL || "redis://localhost:6379",
       socket: {
         reconnectStrategy: (retries) => {
-          if (retries > 10) {
-            console.error('Redis reconnection failed after 10 attempts');
-            return new Error('Redis reconnection failed');
-          }
           return Math.min(retries * 100, 3000);
-        }
-      }
+        },
+      },
     });
 
-    redisClient.on('error', (err) => {
-      console.error('Redis Client Error:', err.message);
+    redisClient.on("error", (err) => {
+      console.error("Redis Client Error:", err.message);
     });
 
-    redisClient.on('connect', () => {
-      console.log('✅ Redis connected successfully');
+    redisClient.on("connect", () => {
+      console.log("✅ Redis connected successfully");
     });
 
-    redisClient.on('disconnect', () => {
-      console.log('⚠️  Redis disconnected');
+    redisClient.on("disconnect", () => {
+      console.log("⚠️  Redis disconnected");
     });
 
     try {
       await redisClient.connect();
     } catch (error) {
-      console.error('Failed to connect to Redis:', error.message);
+      console.error("Failed to connect to Redis:", error.message);
       // Continue without Redis if connection fails (graceful degradation)
       redisClient = null;
     }
@@ -50,7 +46,7 @@ async function cacheGet(key) {
     const data = await redisClient.get(key);
     return data ? JSON.parse(data) : null;
   } catch (error) {
-    console.error('Redis GET error:', error.message);
+    console.error("Redis GET error:", error.message);
     return null;
   }
 }
@@ -61,7 +57,7 @@ async function cacheSet(key, value, ttl = 3600) {
     await redisClient.setEx(key, ttl, JSON.stringify(value));
     return true;
   } catch (error) {
-    console.error('Redis SET error:', error.message);
+    console.error("Redis SET error:", error.message);
     return false;
   }
 }
@@ -72,7 +68,7 @@ async function cacheDel(key) {
     await redisClient.del(key);
     return true;
   } catch (error) {
-    console.error('Redis DEL error:', error.message);
+    console.error("Redis DEL error:", error.message);
     return false;
   }
 }
@@ -86,7 +82,7 @@ async function cacheDelPattern(pattern) {
     }
     return true;
   } catch (error) {
-    console.error('Redis DEL pattern error:', error.message);
+    console.error("Redis DEL pattern error:", error.message);
     return false;
   }
 }
@@ -105,5 +101,5 @@ module.exports = {
   cacheSet,
   cacheDel,
   cacheDelPattern,
-  disconnectRedis
+  disconnectRedis,
 };

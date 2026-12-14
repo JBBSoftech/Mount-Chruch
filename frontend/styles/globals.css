@@ -191,7 +191,7 @@ h3 { font-size: 17px; }
   letter-spacing: 0.06em;
   padding: 4px 0 12px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  margin-bottom: 0px;
   grid-column: 1 / -1;
 }
 

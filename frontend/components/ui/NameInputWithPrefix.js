@@ -1,43 +1,43 @@
-'use client';
+"use client";
 
 const TITLE_OPTIONS = [
-  { value: '', label: '-Select-' },
-  { value: 'Mr', label: 'Mr' },
-  { value: 'Mrs', label: 'Mrs' },
-  { value: 'Ms', label: 'Ms' },
+  { value: "", label: "Select" },
+  { value: "Mr", label: "Mr" },
+  { value: "Mrs", label: "Mrs" },
+  { value: "Ms", label: "Ms" },
 ];
 
 export default function NameInputWithPrefix({
   label,
-  nameValue = '',
-  prefixValue = '',
+  nameValue = "",
+  prefixValue = "",
   onNameChange,
   onPrefixChange,
   error,
   disabled = false,
   required = false,
   restrictFn,
-  placeholderText = 'Enter name',
+  placeholderText = "Enter name",
   titleOptions = TITLE_OPTIONS, // NEW: allow callers to override the prefix list
 }) {
   return (
     <div className="form-group">
       <label>
         {label}
-        {required && <span style={{ color: '#dc2626' }}> *</span>}
+        {required && <span style={{ color: "#dc2626" }}> *</span>}
       </label>
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+      <div style={{ display: "flex", gap: "8px", alignItems: "flex-start" }}>
         {/* Prefix Dropdown */}
         <select
           disabled={disabled}
           value={prefixValue}
           onChange={(e) => onPrefixChange?.(e.target.value)}
           style={{
-            flex: '0 0 90px',
-            padding: '8px',
-            border: '1px solid #ccc',
-            borderRadius: '4px',
-            fontFamily: 'inherit',
+            flex: "0 0 100px",
+            padding: "8px",
+            border: "1px solid #ccc",
+            borderRadius: "4px",
+            fontFamily: "inherit",
           }}
         >
           {titleOptions.map((opt) => (
@@ -61,10 +61,16 @@ export default function NameInputWithPrefix({
               }
               onNameChange?.(val);
             }}
-            style={{ width: '100%' }}
+            style={{ width: "100%" }}
           />
           {error && (
-            <p style={{ color: '#dc2626', fontSize: '12px', margin: '4px 0 0 0' }}>
+            <p
+              style={{
+                color: "#dc2626",
+                fontSize: "12px",
+                margin: "4px 0 0 0",
+              }}
+            >
               {error}
             </p>
           )}

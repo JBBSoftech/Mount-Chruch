@@ -1,0 +1,3 @@
+ALTER TABLE "MorningDevotion"
+ALTER COLUMN "biblePortion" TYPE VARCHAR(500),
+ALTER COLUMN "meditation" TYPE VARCHAR(800);
