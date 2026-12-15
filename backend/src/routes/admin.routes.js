@@ -209,14 +209,17 @@ router.post("/create-admin", protect, async (req, res, next) => {
     const coreFeatureKeys = Object.keys(coreFeatures).filter(
       (key) => coreFeatures[key] === true,
     );
-    const allKeys = [...new Set([...keys, ...coreFeatureKeys])];
 
-    // Validate that at least one service is selected for admin (not super admin)
-    if (finalRole === "ADMIN" && allKeys.length === 0) {
+    const selectedKeys = [...new Set([...keys, ...coreFeatureKeys])];
+
+    // Validate before automatically adding Village permission
+    if (finalRole === "ADMIN" && selectedKeys.length === 0) {
       return res.status(400).json({
         message: "At least one service must be selected to create an admin",
       });
     }
+
+    const allKeys = [...new Set([...selectedKeys, "village-sunday-school"])];
 
     // Validate selected services against the church's enabled service catalog
     if (finalRole === "ADMIN" && req.user?.role === "SUPER_ADMIN") {
